@@ -88,6 +88,18 @@ ok('applyToLocal 兼容带 data 包装的响应', () => {
   assert.strictEqual(JSON.parse(st.getItem('station_mgmt_data')).warrantyOrders[0].id, 'NW-1');
 });
 
+ok('applyToLocal 服务端账号为空时不覆盖本机预置管理员', () => {
+  const st = mkStore({ nj_accounts: [{ name: '赵轩', role: 'ADMIN' }] });
+  S.applyToLocal(st, { station_mgmt_data: { warrantyOrders: [] }, nj_accounts: [] });
+  assert.strictEqual(JSON.parse(st.getItem('nj_accounts'))[0].name, '赵轩');
+});
+
+ok('applyToLocal 服务端账号非空时正常覆盖本机', () => {
+  const st = mkStore({ nj_accounts: [{ name: '赵轩' }] });
+  S.applyToLocal(st, { nj_accounts: [{ name: '刘晓' }] });
+  assert.strictEqual(JSON.parse(st.getItem('nj_accounts'))[0].name, '刘晓');
+});
+
 ok('applyToLocal 不触碰会话身份键', () => {
   const st = mkStore({ af_identity: JSON.stringify({ name: '赵轩', role: 'ADMIN' }) });
   S.applyToLocal(st, { station_mgmt_data: {}, nj_accounts: [] });

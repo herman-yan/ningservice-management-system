@@ -124,11 +124,34 @@
     if (!data || typeof data !== 'object') return { orders: false, accounts: false, namebook: false };
     var d = data.data && typeof data.data === 'object' ? data.data : data;
     var out = { orders: false, accounts: false, namebook: false };
+    // 服务端某类为空而本机已有数据时，不覆盖本机：避免新设备预置的管理员账号
+    // 被服务端的空账号库抹掉（全新站点初次同步的常见情形）。
+    function localListCount(key, arrKey) {
+      var raw = readJson(storage, key, null);
+      if (!raw) return 0;
+      var arr = arrKey ? raw[arrKey] : raw;
+      return Array.isArray(arr) ? arr.length : 0;
+    }
+    function serverListCount(arr) { return Array.isArray(arr) ? arr.length : 0; }
+
     if (d.station_mgmt_data && typeof d.station_mgmt_data === 'object') {
-      try { storage.setItem(STORAGE.orders, JSON.stringify(d.station_mgmt_data)); out.orders = true; } catch (e) {}
+      var serverOrders = (d.station_mgmt_data.warrantyOrders || []).length +
+        (d.station_mgmt_data.nonWarrantyOrders || []).length +
+        (d.station_mgmt_data.unclassifiedOrders || []).length;
+      var localOrderCount = 0;
+      try {
+        var lr = readJson(storage, STORAGE.orders, {});
+        localOrderCount = ((lr.warrantyOrders || []).length + (lr.nonWarrantyOrders || []).length + (lr.unclassifiedOrders || []).length);
+      } catch (e) {}
+      if (serverOrders > 0 || localOrderCount === 0) {
+        try { storage.setItem(STORAGE.orders, JSON.stringify(d.station_mgmt_data)); out.orders = true; } catch (e) {}
+      }
     }
     if (Array.isArray(d.nj_accounts)) {
-      try { storage.setItem(STORAGE.accounts, JSON.stringify(d.nj_accounts)); out.accounts = true; } catch (e) {}
+      var localAccounts = localListCount(STORAGE.accounts, null);
+      if (serverListCount(d.nj_accounts) > 0 || localAccounts === 0) {
+        try { storage.setItem(STORAGE.accounts, JSON.stringify(d.nj_accounts)); out.accounts = true; } catch (e) {}
+      }
     }
     if (d.af_namebook && typeof d.af_namebook === 'object') {
       try { storage.setItem(STORAGE.namebook, JSON.stringify(d.af_namebook)); out.namebook = true; } catch (e) {}
@@ -140,6 +163,10 @@
   function pull(storage, opts) {
     opts = opts || {};
     var url = opts.url || STATE_URL;
+    // 服务端 GET 从 query 读取 key（POST 读 header），补上避免 401。
+    if (url.indexOf('key=') < 0) {
+      url += (url.indexOf('?') >= 0 ? '&' : '?') + 'key=' + encodeURIComponent(opts.key || RELAY_KEY);
+    }
     return parse(url, opts, 'GET')
       .then(function (j) {
         if (!j || !j.ok) throw new Error((j && j.msg) || '拉取失败');
