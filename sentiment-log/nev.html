@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-nj-theme="era-blue" data-nj-page="nev">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -88,6 +88,7 @@
     .head h1{font-size:20px;}
   }
 </style>
+<link rel="stylesheet" href="../assets/ningjia-era-blue.css">
 </head>
 <body>
 <div class="container">
@@ -261,7 +262,7 @@ function renderMap(){
     tooltip:{ trigger:'item', formatter:p=> p.value!=null ? `${p.name}<br/>市占率：<b>${p.value.toFixed(1)}%</b>` : p.name },
     visualMap:{ min:Math.max(0,minV-3), max:maxV+1, left:14, bottom:14,
       text:['高','低'], calculable:true, itemHeight:120,
-      inRange:{ color:['#e8f6ee','#9fe9c4','#39d98a','#1f9d63','#0c5b39'] }, textStyle:{color:'#cfe'} },
+      inRange:{ color:['#EAF3FF','#A9D8FA','#38BDF8','#006AD6','#0B3E75'] }, textStyle:{color:'#cfe'} },
     series:[{
       type:'map', map:'china', roam:false, label:{ show:false },
       emphasis:{ label:{show:false}, itemStyle:{ areaColor:'#ffd166' } },
@@ -283,7 +284,7 @@ function renderBar(){
       axisLabel:{color:'#dfe'}, axisTick:{show:false}, axisLine:{lineStyle:{color:'rgba(255,255,255,.15)'}} },
     series:[{
       type:'bar', data:ranked.map(d=>+d.v.toFixed(1)), barWidth:'58%',
-      itemStyle:{ borderRadius:[0,6,6,0], color:new echarts.graphic.LinearGradient(0,0,1,0,[{offset:0,color:'#4facfe'},{offset:1,color:'#39d98a'}]) },
+      itemStyle:{ borderRadius:[0,6,6,0], color:new echarts.graphic.LinearGradient(0,0,1,0,[{offset:0,color:'#006AD6'},{offset:1,color:'#38BDF8'}]) },
       label:{ show:true, position:'right', formatter:'{c}%', color:'#dfe', fontSize:11 }
     }]
   });

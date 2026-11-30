@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-nj-theme="era-blue" data-nj-page="network-cockpit">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -39,7 +39,7 @@
 :root{
   --bg:#060a12; --panel:rgba(13,21,38,.82); --line:rgba(96,140,205,.16);
   --txt:#e8f0ff; --sub:#8ba0c2; --dim:#5c7196;
-  --cyan:#22d3ee; --blue:#4f8cff; --green:#34d399;
+  --cyan:#38BDF8; --blue:#2F9DF0; --green:#34d399;
   --red:#fb7185; --amber:#fbbf24; --purple:#a78bfa;
 }
 *{box-sizing:border-box}
@@ -65,8 +65,8 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   background:linear-gradient(90deg,transparent,var(--cyan),transparent);opacity:.7}
 .brand{display:flex;align-items:center;gap:13px;min-width:0}
 .logo{width:40px;height:40px;border-radius:9px;flex:none;display:grid;place-items:center;
-  background:linear-gradient(145deg,#123b63,#0a1d33);border:1px solid rgba(34,211,238,.45);
-  box-shadow:0 0 18px rgba(34,211,238,.18) inset;font-weight:800;color:var(--cyan);font-size:19px}
+  background:linear-gradient(145deg,#123b63,#0a1d33);border:1px solid rgba(56,189,248,.45);
+  box-shadow:0 0 18px rgba(56,189,248,.18) inset;font-weight:800;color:var(--cyan);font-size:19px}
 .h-title{font-size:20px;font-weight:700;letter-spacing:1.2px;white-space:nowrap}
 .h-sub{font-size:10.5px;color:var(--sub);letter-spacing:2.1px;margin-top:3px;text-transform:uppercase}
 .health{display:flex;align-items:center;gap:12px;padding:4px 16px;border-left:1px solid var(--line);border-right:1px solid var(--line)}
@@ -81,9 +81,9 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 .ctrls{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
 select,button{background:rgba(18,32,56,.9);color:var(--txt);border:1px solid var(--line);
   border-radius:6px;padding:6px 9px;font-size:11.5px;font-family:inherit;cursor:pointer;outline:none}
-select:hover,button:hover{border-color:rgba(34,211,238,.55)}
+select:hover,button:hover{border-color:rgba(56,189,248,.55)}
 button:active{transform:translateY(1px)}
-.btn-on{border-color:rgba(34,211,238,.6);color:var(--cyan)}
+.btn-on{border-color:rgba(56,189,248,.6);color:var(--cyan)}
 .badge{font-size:10.5px;padding:5px 10px;border-radius:5px;letter-spacing:1px;font-weight:700;
   background:rgba(251,191,36,.12);color:var(--amber);border:1px solid rgba(251,191,36,.42)}
 .badge.live{background:rgba(52,211,153,.12);color:var(--green);border-color:rgba(52,211,153,.42)}
@@ -153,19 +153,19 @@ button:active{transform:translateY(1px)}
 .gw-foot .rd{color:var(--red);border:1px dashed rgba(251,113,133,.4);border-radius:6px;
   padding:5px 9px;background:rgba(251,113,133,.05);line-height:1.5}
 .gw-foot .log{color:var(--sub);line-height:1.6;min-width:220px;flex:1}
-.btn-retest{border-color:rgba(34,211,238,.55);color:var(--cyan)}
+.btn-retest{border-color:rgba(56,189,248,.55);color:var(--cyan)}
 .btn-retest:disabled{opacity:.42;cursor:not-allowed}
 
 /* ---------- P2: 终端分页 / 历史曲线 / CSV / 阈值设置 / 双 WAN ---------- */
 .btn-back{display:inline-flex;align-items:center;gap:5px;padding:6px 9px;border:1px solid var(--line);border-radius:6px;
   color:var(--sub);background:rgba(18,32,56,.9);font-size:11px;text-decoration:none;white-space:nowrap}
-.btn-back:hover{color:var(--cyan);border-color:rgba(34,211,238,.55)}
-.btn-mini{font-size:10.5px;padding:4px 9px;border-color:rgba(34,211,238,.4);color:var(--cyan);white-space:nowrap}
-.btn-mini:hover{background:rgba(34,211,238,.1)}
+.btn-back:hover{color:var(--cyan);border-color:rgba(56,189,248,.55)}
+.btn-mini{font-size:10.5px;padding:4px 9px;border-color:rgba(56,189,248,.4);color:var(--cyan);white-space:nowrap}
+.btn-mini:hover{background:rgba(56,189,248,.1)}
 .dev-limit{max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:var(--amber)}
 .dev-tbl tbody tr{cursor:pointer}
-.dev-tbl tbody tr:hover{background:rgba(34,211,238,.06)}
-.dev-tbl tbody tr.sel{background:rgba(34,211,238,.11);outline:1px solid rgba(34,211,238,.3)}
+.dev-tbl tbody tr:hover{background:rgba(56,189,248,.06)}
+.dev-tbl tbody tr.sel{background:rgba(56,189,248,.11);outline:1px solid rgba(56,189,248,.3)}
 .dev-pager{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:7px 2px 2px;
   font-size:10.5px;color:var(--sub);border-top:1px dashed rgba(96,140,205,.14);margin-top:5px}
 .dev-pager button{font-size:10.5px;padding:2px 9px}
@@ -186,7 +186,7 @@ button:active{transform:translateY(1px)}
   display:flex;align-items:center;justify-content:center;padding:18px}
 .cfg-mask[hidden]{display:none}
 .cfg-box{width:min(560px,96vw);max-height:90vh;overflow:auto;background:#0d1c33;
-  border:1px solid rgba(34,211,238,.45);border-radius:12px;padding:16px 18px;
+  border:1px solid rgba(56,189,248,.45);border-radius:12px;padding:16px 18px;
   box-shadow:0 18px 60px rgba(0,0,0,.6)}
 .cfg-box h3{margin:0 0 4px;font-size:15px;color:var(--txt);display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .cfg-box h3 span{font-size:10px;color:var(--amber);font-weight:400}
@@ -194,12 +194,12 @@ button:active{transform:translateY(1px)}
 .cfg-rows label{display:flex;flex-direction:column;gap:4px;font-size:10.5px;color:var(--sub)}
 .cfg-rows input,.cfg-rows select{width:100%;padding:6px 8px;font-size:11.5px;background:rgba(18,32,56,.9);
   color:var(--txt);border:1px solid var(--line);border-radius:6px}
-.cfg-rows input:focus,.cfg-rows select:focus{border-color:rgba(34,211,238,.6);outline:none}
+.cfg-rows input:focus,.cfg-rows select:focus{border-color:rgba(56,189,248,.6);outline:none}
 .cfg-note{font-size:10px;color:var(--dim);line-height:1.7;background:rgba(251,191,36,.05);
   border:1px dashed rgba(251,191,36,.3);border-radius:7px;padding:8px 10px;margin:8px 0 12px}
 .cfg-btns{display:flex;gap:9px;justify-content:flex-end;flex-wrap:wrap}
 .cfg-btns button{padding:6px 14px;font-size:11px}
-.cfg-btns .primary{border-color:rgba(34,211,238,.6);color:var(--cyan)}
+.cfg-btns .primary{border-color:rgba(56,189,248,.6);color:var(--cyan)}
 /* ---------- 运维：带宽保障 / 异常流量（只评估网络质量，不评价人） ---------- */
 .guard-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;flex:1;min-height:0;padding:9px 12px 4px}
 .guard-row{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-size:10.5px;
@@ -256,7 +256,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 .dev-tools{display:flex;gap:7px;align-items:center;flex-wrap:wrap;flex:none;padding:8px 12px 6px}
 .dev-tools input{min-width:190px;flex:1;max-width:290px;background:rgba(18,32,56,.9);color:var(--txt);
   border:1px solid var(--line);border-radius:6px;padding:5px 9px;font-size:11px;font-family:inherit;outline:none}
-.dev-tools input:focus{border-color:rgba(34,211,238,.6)}
+.dev-tools input:focus{border-color:rgba(56,189,248,.6)}
 .dev-tools select{padding:5px 8px;font-size:11px}
 .dev-count{font-size:10.5px;color:var(--cyan);white-space:nowrap}
 .dev-limit{flex:1;min-width:190px;text-align:right;font-size:10px;color:var(--amber);line-height:1.4}
@@ -350,6 +350,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
   .guard-foot{grid-template-columns:1fr}
 }
 </style>
+<link rel="stylesheet" href="../assets/ningjia-era-blue.css">
 </head>
 <body>
 <div class="app">
@@ -702,7 +703,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
     "latencyMs": 18, "lossPct": 0.12, "jitterMs": 3.1, "openAlarms": 3,
     "trend": {"down": [..60], "up": [..60]},
     "top":  [{"name":"..","mbps":123.4,"pct":82}],
-    "apps": [{"name":"..","pct":38,"color":"#22d3ee"}],
+    "apps": [{"name":"..","pct":38,"color":"#38BDF8"}],
     "sites":[{"name":"..","online":12,"total":12,"terminals":86,"latency":16,"status":"ok"}],
     "alarms":[{"time":"14:02:31","level":"warn","device":"..","msg":".."}],
     "security":{"blocked":12840,"anomalies":2,"risk":0,
@@ -808,8 +809,8 @@ svg{display:block;width:100%;height:100%;overflow:visible}
         {name:'系统更新 / 软件分发', mbps:18.7, pct:23}
       ];
       M.apps = [
-        {name:'办公协同', pct:38, color:'#22d3ee'},
-        {name:'视频会议', pct:27, color:'#4f8cff'},
+        {name:'办公协同', pct:38, color:'#38BDF8'},
+        {name:'视频会议', pct:27, color:'#2F9DF0'},
         {name:'文档与资料', pct:23, color:'#a78bfa'},
         {name:'其他', pct:12, color:'#34d399'}
       ];
@@ -822,8 +823,8 @@ svg{display:block;width:100%;height:100%;overflow:visible}
         {id:'a3', label:'接待 / 综合', sub:'AP × 26', x:0.86, y:0.83, load:Math.round(rnd(24,58)), status:'ok'}
       ];
       M.secTypes = [
-        {name:'外部端口扫描', count:1530, color:'#22d3ee'},
-        {name:'恶意域名访问', count:846, color:'#4f8cff'},
+        {name:'外部端口扫描', count:1530, color:'#38BDF8'},
+        {name:'恶意域名访问', count:846, color:'#2F9DF0'},
         {name:'异常 ARP 报文', count:512, color:'#a78bfa'},
         {name:'暴力登录尝试', count:352, color:'#fbbf24'}
       ];
@@ -857,8 +858,8 @@ svg{display:block;width:100%;height:100%;overflow:visible}
       {name:'监控回传 / NVR',             mbps:47.1,  pct:25}
     ];
     M.apps = [
-      {name:'业务系统', pct:42, color:'#22d3ee'},
-      {name:'视频/展示', pct:26, color:'#4f8cff'},
+      {name:'业务系统', pct:42, color:'#38BDF8'},
+      {name:'视频/展示', pct:26, color:'#2F9DF0'},
       {name:'办公协同', pct:18, color:'#a78bfa'},
       {name:'其他',     pct:14, color:'#34d399'}
     ];
@@ -871,8 +872,8 @@ svg{display:block;width:100%;height:100%;overflow:visible}
       {id:'a3',   label:'办公 / 仓库', sub:'AP × 30',   x:0.86, y:0.83, load:Math.round(rnd(40,72)), status:'ok'}
     ];
     M.secTypes = [
-      {name:'外部端口扫描', count:6842, color:'#22d3ee'},
-      {name:'恶意域名访问', count:3216, color:'#4f8cff'},
+      {name:'外部端口扫描', count:6842, color:'#38BDF8'},
+      {name:'恶意域名访问', count:3216, color:'#2F9DF0'},
       {name:'异常 ARP 报文', count:1845, color:'#a78bfa'},
       {name:'暴力登录尝试', count:937,  color:'#fbbf24'}
     ];
@@ -1119,15 +1120,15 @@ svg{display:block;width:100%;height:100%;overflow:visible}
     var pd = path(dn), pu = path(up);
     var area = dn.length ? pd + 'L'+f1(X(dn.length-1))+' '+f1(P.t+ih)+'L'+f1(X(0))+' '+f1(P.t+ih)+'Z' : '';
     g += '<defs><linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1">'
-       + '<stop offset="0%" stop-color="#22d3ee" stop-opacity=".34"/>'
-       + '<stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/></linearGradient></defs>';
+       + '<stop offset="0%" stop-color="#38BDF8" stop-opacity=".34"/>'
+       + '<stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/></linearGradient></defs>';
     if(area) g += '<path d="'+area+'" fill="url(#gArea)"/>';
-    g += '<path d="'+pu+'" fill="none" stroke="#4f8cff" stroke-width="1.8" stroke-linejoin="round" opacity=".9"/>';
-    g += '<path d="'+pd+'" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-linejoin="round"/>';
+    g += '<path d="'+pu+'" fill="none" stroke="#2F9DF0" stroke-width="1.8" stroke-linejoin="round" opacity=".9"/>';
+    g += '<path d="'+pd+'" fill="none" stroke="#38BDF8" stroke-width="2.2" stroke-linejoin="round"/>';
     if(dn.length){
       var lx = X(dn.length-1), ly = Y(dn[dn.length-1]);
-      g += '<circle class="live-dot" cx="'+f1(lx)+'" cy="'+f1(ly)+'" r="4.5" fill="#22d3ee" stroke="#06121e" stroke-width="2"/>';
-      g += '<text x="'+f1(lx-8)+'" y="'+f1(ly-11)+'" fill="#22d3ee" font-size="11" font-weight="700" text-anchor="end">'+f1(dn[dn.length-1])+'</text>';
+      g += '<circle class="live-dot" cx="'+f1(lx)+'" cy="'+f1(ly)+'" r="4.5" fill="#38BDF8" stroke="#06121e" stroke-width="2"/>';
+      g += '<text x="'+f1(lx-8)+'" y="'+f1(ly-11)+'" fill="#38BDF8" font-size="11" font-weight="700" text-anchor="end">'+f1(dn[dn.length-1])+'</text>';
     }
     svg.innerHTML = g;
   }
@@ -1150,7 +1151,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
       var mid = (x1+x2)/2;
       var d = 'M'+f1(x1)+' '+f1(cy(a))+' C'+f1(mid)+' '+f1(cy(a))+' '+f1(mid)+' '+f1(cy(b))+' '+f1(x2)+' '+f1(cy(b));
       g += '<path d="'+d+'" fill="none" stroke="rgba(79,140,255,.28)" stroke-width="2"/>';
-      g += '<path d="'+d+'" fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="5 9" opacity=".85" style="animation:dash 1.1s linear infinite"/>';
+      g += '<path d="'+d+'" fill="none" stroke="#38BDF8" stroke-width="2" stroke-dasharray="5 9" opacity=".85" style="animation:dash 1.1s linear infinite"/>';
     });
     nodes.forEach(function(n){
       var x = cx(n)-NW/2, y = cy(n)-NH/2;
@@ -1162,8 +1163,8 @@ svg{display:block;width:100%;height:100%;overflow:visible}
       g += '<text x="'+f1(x+11)+'" y="'+f1(y+32)+'" fill="#8ba0c2" font-size="9.5">'+esc(n.sub||'')+'</text>';
       if(load > 0){
         g += '<rect x="'+f1(x+11)+'" y="'+f1(y+37)+'" width="'+f1(NW-22)+'" height="2.5" rx="2" fill="rgba(120,160,220,.18)"/>';
-        g += '<rect x="'+f1(x+11)+'" y="'+f1(y+37)+'" width="'+f1((NW-22)*load/100)+'" height="2.5" rx="2" fill="#22d3ee"/>';
-        g += '<text x="'+f1(x+NW-11)+'" y="'+f1(y+16)+'" fill="#22d3ee" font-size="9.5" text-anchor="end">'+Math.round(load)+'%</text>';
+        g += '<rect x="'+f1(x+11)+'" y="'+f1(y+37)+'" width="'+f1((NW-22)*load/100)+'" height="2.5" rx="2" fill="#38BDF8"/>';
+        g += '<text x="'+f1(x+NW-11)+'" y="'+f1(y+16)+'" fill="#38BDF8" font-size="9.5" text-anchor="end">'+Math.round(load)+'%</text>';
       }
     });
     svg.innerHTML = g;
@@ -1192,7 +1193,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
     var total = apps.reduce(function(a,b){ return a + clamp(num(b.pct),0,100); }, 0) || 100;
     apps.forEach(function(a){
       var frac = clamp(num(a.pct),0,100)/total, len = C*frac;
-      ring += '<circle cx="52" cy="52" r="30" fill="none" stroke="'+esc(a.color||'#22d3ee')+'" stroke-width="13"'
+      ring += '<circle cx="52" cy="52" r="30" fill="none" stroke="'+esc(a.color||'#38BDF8')+'" stroke-width="13"'
            + ' stroke-dasharray="'+f1(len)+' '+f1(C-len)+'" stroke-dashoffset="'+f1(-off)+'"'
            + ' transform="rotate(-90 52 52)"/>';
       off += len;
@@ -1204,7 +1205,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
     $('#app_legend').innerHTML = apps.map(function(a){
       var cnt = a.count == null ? '' : ' · ' + f0(a.count) + ' 台';
       return '<div style="display:flex;align-items:center;gap:6px;margin:4px 0;white-space:nowrap;overflow:hidden">'
-        + '<i style="width:7px;height:7px;border-radius:2px;flex:none;background:'+esc(a.color||'#22d3ee')+'"></i>'
+        + '<i style="width:7px;height:7px;border-radius:2px;flex:none;background:'+esc(a.color||'#38BDF8')+'"></i>'
         + '<span style="flex:1;overflow:hidden;text-overflow:ellipsis" title="'+esc(a.name)+cnt+'">'+esc(a.name)+cnt+'</span>'
         + '<b style="color:var(--txt)">'+f1(num(a.pct))+'%</b></div>';
     }).join('') || '<div style="color:var(--sub);line-height:1.7;font-size:10.5px">'
@@ -1226,7 +1227,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
   }
 
   function renderAlarms(s){
-    var COLOR = {err:'#fb7185', warn:'#fbbf24', info:'#4f8cff'};
+    var COLOR = {err:'#fb7185', warn:'#fbbf24', info:'#2F9DF0'};
     var LBL = {err:'紧急', warn:'告警', info:'提示'};
     $('#alarm_list').innerHTML = arr(s.alarms).map(function(a,i){
       var lv = COLOR[a.level] ? a.level : 'info', c = COLOR[lv];
@@ -1249,7 +1250,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
       return '<div><div style="display:flex;justify-content:space-between;font-size:10.5px;margin-bottom:4px">'
         + '<span>'+esc(t.name)+'</span><b style="color:var(--txt)">'+f0(t.count)+'</b></div>'
         + '<div style="height:4px;border-radius:3px;background:rgba(120,160,220,.12);overflow:hidden">'
-        + '<i style="display:block;height:100%;width:'+f1(num(t.count)/mx*100)+'%;background:'+esc(t.color||'#22d3ee')+'"></i></div></div>';
+        + '<i style="display:block;height:100%;width:'+f1(num(t.count)/mx*100)+'%;background:'+esc(t.color||'#38BDF8')+'"></i></div></div>';
     }).join('') || '<div class="muted" style="font-size:11px">暂无数据</div>';
     $('#dev_types').innerHTML = arr(sec.devTypes).map(function(t){
       return '<span style="font-size:10.5px;padding:4px 9px;border:1px solid var(--line);border-radius:5px;color:var(--sub)">'
@@ -1390,15 +1391,15 @@ svg{display:block;width:100%;height:100%;overflow:visible}
     var d2 = chartPath(scaled, 'totalMB', W, H);
     var g = '<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none">'
       + '<line x1="8" y1="'+(H-10)+'" x2="'+(W-8)+'" y2="'+(H-10)+'" stroke="rgba(120,160,220,.25)" stroke-width="1"/>'
-      + (d2 ? '<path d="'+d2+'" fill="none" stroke="#4f8cff" stroke-width="2" opacity=".9"/>' : '')
-      + (d1 ? '<path d="'+d1+'" fill="none" stroke="#22d3ee" stroke-width="2"/>' : '')
+      + (d2 ? '<path d="'+d2+'" fill="none" stroke="#2F9DF0" stroke-width="2" opacity=".9"/>' : '')
+      + (d1 ? '<path d="'+d1+'" fill="none" stroke="#38BDF8" stroke-width="2"/>' : '')
       + '</svg>';
     var first = pts[0], last = pts[pts.length-1];
     var t0 = hhmmss(new Date(first.ts)), t1 = hhmmss(new Date(last.ts));
     box.innerHTML = '<div class="ct"><span><b style="color:var(--txt)">'+esc(title)+'</b> · '
       + pts.length + ' 个真实历史点 · '+esc(t0)+' → '+esc(t1)+'</span>'
-      + '<span><i style="display:inline-block;width:12px;height:3px;background:#22d3ee"></i> 速率 Mbps　'
-      + '<i style="display:inline-block;width:12px;height:3px;background:#4f8cff"></i> 累计用量 MB（各自归一化）</span></div>'
+      + '<span><i style="display:inline-block;width:12px;height:3px;background:#38BDF8"></i> 速率 Mbps　'
+      + '<i style="display:inline-block;width:12px;height:3px;background:#2F9DF0"></i> 累计用量 MB（各自归一化）</span></div>'
       + g + '<div class="ct"><span>最新累计 '+esc(fmtBytes(last.totalBytes))+' · 速率 '
       + (last.rateMbps == null ? '—' : f2(last.rateMbps)+' Mbps') + '</span>'
       + '<span>'+esc(h.basis || '')+'</span></div>';

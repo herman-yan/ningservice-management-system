@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-nj-theme="era-blue" data-nj-page="fleet-platform">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,10 +8,10 @@
 <style>
 /* ===== iService 车队管理平台 · 现代视觉体系 ===== */
 :root{
-  --brand:#124a89; --nav:#2f7de1; --nav-dark:#1f66c9; --cyan:#38a8e0;
+  --brand:#0B3E75; --nav:#006AD6; --nav-dark:#0057B8; --cyan:#38BDF8;
   --side:#142338; --side-deep:#111e31; --side-on:#1d3552;
   --bg:#f3f6fa;
-  --orange:#f59e0b; --green:#10a37f; --red:#e5484d; --blue:#2f7de1;
+  --orange:#f59e0b; --green:#10a37f; --red:#e5484d; --blue:#006AD6;
   --txt:#1f2b3d; --txt-2:#475569; --muted:#8493a6; --line:#e6ecf3;
   --stat-title:#6c8199; --stat-num:#1c6bc4;
   --shadow:0 1px 2px rgba(20,45,80,.04), 0 6px 20px rgba(20,45,80,.055);
@@ -66,7 +66,7 @@ svg{display:block}
   color:#3f4a53;display:none}
 .dropdown.show{display:block}
 .dropdown .di{display:flex;align-items:center;gap:9px;padding:9px 12px;font-size:12.5px;cursor:pointer;border-radius:8px}
-.dropdown .di:hover{background:#f1f7ff;color:#1f66c9}
+.dropdown .di:hover{background:#f1f7ff;color:#0057B8}
 .dropdown .di svg{width:14px;height:14px;opacity:.7}
 .dropdown .dh{padding:9px 12px 11px;border-bottom:1px solid #eef2f7;font-size:12px;color:#8493a6}
 .dropdown .dh b{display:block;font-size:13px;color:#1f2b3d;font-weight:650;margin-bottom:2px}
@@ -75,7 +75,7 @@ svg{display:block}
 .sidebar{position:fixed;top:54px;left:0;bottom:0;width:210px;z-index:50;overflow-y:auto;
   background:#142338;border-right:1px solid rgba(255,255,255,.05)}
 .tenant{height:60px;margin:12px 10px 6px;border-radius:11px;display:flex;align-items:center;gap:9px;padding:0 11px;
-  color:#fff;cursor:pointer;background:#2f7de1;
+  color:#fff;cursor:pointer;background:#006AD6;
   box-shadow:0 3px 10px rgba(20,80,150,.18);transition:filter .15s,transform .15s}
 .tenant:hover{filter:brightness(1.07);transform:translateY(-1px)}
 .tenant .sq{width:31px;height:31px;border-radius:9px;background:rgba(255,255,255,.22);display:grid;place-items:center;
@@ -105,7 +105,7 @@ svg{display:block}
 .page-head .sub{font-size:12.5px;color:#8493a6;padding-bottom:4px}
 .page-head .right{margin-left:auto;display:flex;align-items:center;gap:16px;font-size:12px;color:#5f7289;padding-bottom:4px}
 .page-head .right .lk{display:flex;align-items:center;gap:5px;cursor:pointer;transition:color .15s}
-.page-head .right .lk:hover{color:#1f66c9}
+.page-head .right .lk:hover{color:#0057B8}
 .page-head .right svg{width:13px;height:13px}
 
 /* ===== 控制台统计卡 ===== */
@@ -133,9 +133,9 @@ svg{display:block}
 .c-orange{background:#f0a01e}
 .c-green{background:#10a37f}
 .c-red{background:#e05257}
-.c-blue{background:#2f7de1}
+.c-blue{background:#006AD6}
 .dash-foot{display:flex;align-items:center;gap:16px;padding:16px 3px 0;font-size:12px;color:#8493a6}
-.dash-foot .lp{display:flex;align-items:center;gap:6px;cursor:pointer;color:#1f66c9;font-weight:500}
+.dash-foot .lp{display:flex;align-items:center;gap:6px;cursor:pointer;color:#0057B8;font-weight:500}
 .dash-foot .lp:hover{text-decoration:underline}
 .dash-foot svg{width:13px;height:13px}
 
@@ -168,11 +168,11 @@ svg{display:block}
   font-weight:500;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
   transition:background .15s,border-color .15s,box-shadow .15s,transform .1s}
 .btn svg{width:13px;height:13px}
-.btn:hover{background:#f3f8ff;border-color:#b9d2f0;color:#1f66c9}
+.btn:hover{background:#f3f8ff;border-color:#b9d2f0;color:#0057B8}
 .btn:active{transform:translateY(.5px)}
-.btn-primary{background:#2f7de1;border-color:#2f7de1;color:#fff;
+.btn-primary{background:#006AD6;border-color:#006AD6;color:#fff;
   box-shadow:0 2px 7px rgba(31,102,201,.18)}
-.btn-primary:hover{background:#1f66c9;border-color:#1f66c9;color:#fff}
+.btn-primary:hover{background:#0057B8;border-color:#0057B8;color:#fff}
 .btn-success{background:#10a37f;border-color:#10a37f;color:#fff}
 .btn-success:hover{background:#0a7f60;color:#fff}
 .btn-warn{background:#f0a01e;border-color:#f0a01e;color:#fff}
@@ -205,8 +205,8 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
 .pager .cnt{margin-right:auto}
 .pager .pg{min-width:30px;height:30px;padding:0 8px;display:grid;place-items:center;border:1px solid #e1e9f2;
   border-radius:8px;cursor:pointer;background:#fff;color:#4d6079;font-size:12.5px;transition:all .15s}
-.pager .pg:hover{border-color:#8ab6ea;color:#1f66c9;background:#f4f9ff}
-.pager .pg.on{background:#2f7de1;border-color:#2f7de1;color:#fff;font-weight:600;
+.pager .pg:hover{border-color:#8ab6ea;color:#0057B8;background:#f4f9ff}
+.pager .pg.on{background:#006AD6;border-color:#006AD6;color:#fff;font-weight:600;
   box-shadow:0 2px 6px rgba(31,102,201,.2)}
 .pager .pg.dis{opacity:.4;pointer-events:none}
 .pager .sz{display:flex;align-items:center;gap:6px;margin-left:8px}
@@ -238,14 +238,14 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
   border-radius:12px;box-shadow:var(--shadow);margin-bottom:16px;overflow:hidden}
 .tab{padding:12px 15px;font-size:13px;color:#6b7d92;cursor:pointer;border-bottom:2px solid transparent;
   white-space:nowrap;transition:color .15s}
-.tab:hover{color:#1f66c9}
-.tab.on{color:#1f66c9;border-bottom-color:var(--nav);font-weight:650}
+.tab:hover{color:#0057B8}
+.tab.on{color:#0057B8;border-bottom-color:var(--nav);font-weight:650}
 .tab .n{font-size:11.5px;color:#a3b1c2;margin-left:4px}
 .chips{display:flex;gap:7px;flex-wrap:wrap}
 .chip{padding:5px 13px;border:1px solid #dfe7f0;background:#fff;border-radius:999px;font-size:12px;
   font-weight:500;color:#63768c;cursor:pointer;transition:all .15s}
-.chip:hover{border-color:#8ab6ea;color:#1f66c9;background:#f6faff}
-.chip.on{background:#2f7de1;border-color:#2f7de1;color:#fff;
+.chip:hover{border-color:#8ab6ea;color:#0057B8;background:#f6faff}
+.chip.on{background:#006AD6;border-color:#006AD6;color:#fff;
   box-shadow:0 2px 7px rgba(31,102,201,.18)}
 
 /* ===== 抽屉 ===== */
@@ -268,8 +268,8 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
 .dw-tabs{display:flex;gap:3px;padding:0 14px;border-bottom:1px solid var(--line);background:#fafcff;overflow-x:auto}
 .dw-tab{padding:11px 13px;font-size:12.5px;color:#6b7d92;cursor:pointer;border-bottom:2px solid transparent;
   white-space:nowrap;transition:color .15s}
-.dw-tab:hover{color:#1f66c9}
-.dw-tab.on{color:#1f66c9;border-bottom-color:var(--nav);font-weight:650}
+.dw-tab:hover{color:#0057B8}
+.dw-tab.on{color:#0057B8;border-bottom-color:var(--nav);font-weight:650}
 .dw-bd{flex:1;overflow:auto;padding:18px 20px 36px}
 .dw-ft{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;background:#fafcff}
 
@@ -319,9 +319,9 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
 .map-tool{width:32px;height:32px;background:rgba(255,255,255,.96);border:1px solid #dfe7f0;border-radius:9px;
   display:grid;place-items:center;cursor:pointer;color:#5f7289;box-shadow:0 2px 8px rgba(20,45,80,.12);
   transition:all .15s}
-.map-tool:hover{color:#1f66c9;border-color:#8ab6ea}
+.map-tool:hover{color:#0057B8;border-color:#8ab6ea}
 .map-tool svg{width:15px;height:15px}
-.map-tool.on{background:#2f7de1;border-color:#2f7de1;color:#fff}
+.map-tool.on{background:#006AD6;border-color:#006AD6;color:#fff}
 .map-legend{position:absolute;left:12px;top:12px;background:rgba(255,255,255,.94);border:1px solid var(--line);
   border-radius:9px;padding:9px 12px;font-size:11.5px;color:#5f7289;z-index:5;display:flex;gap:12px;
   box-shadow:0 3px 12px rgba(20,45,80,.1);backdrop-filter:blur(6px)}
@@ -337,12 +337,12 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
 .popup .pb{padding:10px 12px;font-size:12px;color:#5f7289;line-height:1.7}
 .popup .pb b{color:#22354c;font-weight:650}
 .replay{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line);background:#fafcff}
-.replay .play{width:32px;height:32px;border-radius:50%;background:#2f7de1;
+.replay .play{width:32px;height:32px;border-radius:50%;background:#006AD6;
   color:#fff;display:grid;place-items:center;cursor:pointer;flex:0 0 32px;border:none;
   box-shadow:0 3px 10px rgba(31,102,201,.26)}
 .replay .play:hover{filter:brightness(1.08)}
 .replay .play svg{width:13px;height:13px}
-.replay input[type=range]{flex:1;accent-color:#2f7de1;height:4px}
+.replay input[type=range]{flex:1;accent-color:#006AD6;height:4px}
 .replay .tm{font-size:12px;color:#74869c;font-variant-numeric:tabular-nums;min-width:96px;text-align:right}
 
 /* ===== 弹窗 ===== */
@@ -390,7 +390,7 @@ table.sop{border-collapse:collapse;width:100%;min-width:1110px;font-size:12.5px;
 .sop th,.sop td{border:1px solid #e2eaf3;padding:10px 12px;vertical-align:top;line-height:1.75;word-break:break-word}
 .sop thead th{background:#eef5fd;color:#1b5a94;font-weight:650;text-align:center;font-size:13px;vertical-align:middle}
 .sop td.lab{background:#f7fafc;font-weight:650;color:#40506a;text-align:center;vertical-align:middle;width:74px}
-.sop td.stg{background:#2f7de1 !important;color:#fff}
+.sop td.stg{background:#006AD6 !important;color:#fff}
 .sop tr:hover td:not(.lab){background:#fafdff}
 .sop .ol{margin:0;padding:0;list-style:none}
 .sop .ol li{padding-left:0;margin-bottom:1px}
@@ -439,6 +439,7 @@ table.sop{border-collapse:collapse;width:100%;min-width:1110px;font-size:12.5px;
 }
 
 </style>
+<link rel="stylesheet" href="../assets/ningjia-era-blue.css">
 </head>
 <body>
 <div id="app"></div>
@@ -1173,7 +1174,7 @@ function barChart(cfg){
   data.forEach((v,i)=>{
     const x = P.l + iw*(i+0.5)/data.length - bw/2;
     const bh = Math.max(1, ih*v/max);
-    bars += '<rect x="'+x.toFixed(1)+'" y="'+(P.t+ih-bh).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+bh.toFixed(1)+'" fill="'+(cfg.color||'#2f7de1')+'" opacity="'+(cfg.opacity||0.88)+'" rx="1"/>';
+    bars += '<rect x="'+x.toFixed(1)+'" y="'+(P.t+ih-bh).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+bh.toFixed(1)+'" fill="'+(cfg.color||'#006AD6')+'" opacity="'+(cfg.opacity||0.88)+'" rx="1"/>';
     if(labels[i]) bars += '<text x="'+(x+bw/2).toFixed(1)+'" y="'+(h-6)+'" text-anchor="middle" font-size="9.5" fill="#9aa9ba">'+esc(labels[i])+'</text>';
   });
   return '<svg viewBox="0 0 '+w+' '+h+'" width="100%" height="'+h+'" style="display:block">'+grid+bars+'</svg>';
@@ -1568,7 +1569,7 @@ function drawerVehicle(id, tab){
             '<div style="border:1px solid #eaf0f6;border-radius:2px;padding:8px 4px 2px">'+
             lineChart({w:520,h:132,yMin:60,yMax:100,labels:['-11月','-10月','-9月','-8月','-7月','-6月','-5月','-4月','-3月','-2月','-1月','本月'],
               series:[
-                {name:'SOH',data:b.hist12,color:'#2f7de1',area:true},
+                {name:'SOH',data:b.hist12,color:'#006AD6',area:true},
                 {name:'退役阈值 70%',data:b.hist12.map(()=>70),color:'#e5484d',dash:'5 4',width:1.2,dot:false}
               ]})+
             '</div>'+
@@ -1587,7 +1588,7 @@ function drawerVehicle(id, tab){
         '</div>')+
         section('近 24 小时 SOC / 温度','' +
           '<div style="border:1px solid #eaf0f6;border-radius:2px;padding:8px 4px 2px">'+
-          lineChart({w:600,h:150,series:[{name:'SOC',data:b.socSeries,color:'#2f7de1',area:true},{name:'温度',data:b.tempSeries.map(t=>t*2),color:'#f59e0b'}],labels:labels24,yMin:0,yMax:100})+
+          lineChart({w:600,h:150,series:[{name:'SOC',data:b.socSeries,color:'#006AD6',area:true},{name:'温度',data:b.tempSeries.map(t=>t*2),color:'#f59e0b'}],labels:labels24,yMin:0,yMax:100})+
           '</div><div style="font-size:11.5px;color:#9aa9ba;margin-top:6px">数据每 30 秒回传一次，温度曲线已按 2 倍系数缩放显示。</div>')+
         section('热失控多维预警','<div class="grid3">'+
           field('温度变化率','<b style="color:'+(b.dTdt>=0.9?'#d14343':'#22354c')+'">'+b.dTdt+' ℃/min</b>')+
@@ -1613,7 +1614,7 @@ function drawerVehicle(id, tab){
     }},
     {k:'run',label:'行驶数据',render:()=>
       section('近 7 日里程','<div style="border:1px solid #eaf0f6;border-radius:2px;padding:8px 4px 2px">'+
-        barChart({w:600,h:150,data:daily,labels:labels7,color:'#2f7de1'})+'</div>'+
+        barChart({w:600,h:150,data:daily,labels:labels7,color:'#006AD6'})+'</div>'+
         '<div class="grid3" style="margin-top:10px">'+
           field('7 日累计',fmt(daily.reduce((a,b)=>a+b,0))+' km')+
           field('日均里程',fmt(Math.round(daily.reduce((a,b)=>a+b,0)/7))+' km')+
@@ -1751,7 +1752,7 @@ PAGES.livemap = {
       }
       if(MAPSTATE.layers.st){
         const cnt = STATIONS.filter(s=>s.city===n).length;
-        if(cnt) g += '<g><circle cx="'+(p[0]+12)+'" cy="'+(p[1]+12)+'" r="7.5" fill="#2f7de1" opacity=".85"/>'+
+        if(cnt) g += '<g><circle cx="'+(p[0]+12)+'" cy="'+(p[1]+12)+'" r="7.5" fill="#006AD6" opacity=".85"/>'+
           '<text x="'+(p[0]+12)+'" y="'+(p[1]+15)+'" text-anchor="middle" font-size="8" fill="#fff">'+cnt+'</text></g>';
       }
       return g;
@@ -1906,7 +1907,7 @@ PAGES.company = {
         '· 客户付款超过 2 个月未完成，须预警并采取措施（预留车等）。</div></div>',{cls:'green',ico:'shield'});
     }
     return pageHead('公司资料','企业主体 · 资质 · 合作网络','<span class="lk" data-act="toast" data-msg="资料已提交审核（演示）">'+ico('check',13)+'资料年检</span>')+
-      '<div class="box" style="border-top-color:#2f7de1"><div class="tabs">'+
+      '<div class="box" style="border-top-color:#006AD6"><div class="tabs">'+
       tabs.map(t=>'<div class="tab'+(tab===t[0]?' on':'')+'" data-act="company-tab" data-k="'+t[0]+'">'+t[1]+'</div>').join('')+
       '</div></div>'+body;
   }
@@ -2046,7 +2047,7 @@ function drawerRoute(id){
   const a = CITIES[r.from]||[400,300], b = CITIES[r.to]||[700,300];
   const mini = '<svg viewBox="0 0 520 150" style="width:100%;height:150px;background:#f4f8fb;border:1px solid #eaf0f6">'+
     '<path d="M40 110 C 150 30, 330 130, 480 45" fill="none" stroke="#c8d8e2" stroke-width="4"/>'+
-    '<path d="M40 110 C 150 30, 330 130, 480 45" fill="none" stroke="#2f7de1" stroke-width="2" stroke-dasharray="7 6"/>'+
+    '<path d="M40 110 C 150 30, 330 130, 480 45" fill="none" stroke="#006AD6" stroke-width="2" stroke-dasharray="7 6"/>'+
     '<circle cx="40" cy="110" r="6" fill="#10a37f" stroke="#fff" stroke-width="2"/>'+
     '<circle cx="480" cy="45" r="6" fill="#e5484d" stroke="#fff" stroke-width="2"/>'+
     '<text x="40" y="132" text-anchor="middle" font-size="11" fill="#5f7289">'+esc(r.from)+'</text>'+
@@ -2133,7 +2134,7 @@ function drawerBranch(id){
           '<div class="metric"><div class="k">车辆利用率</div><div class="v">'+(62+sr(b.id,'u',0,28))+'<small>%</small></div></div>'+
         '</div>')+
         section('近 12 个月工单量','<div style="border:1px solid #eaf0f6;padding:8px 4px 2px">'+
-          barChart({w:600,h:150,data:bars,labels:labels,color:'#2f7de1'})+'</div>')},
+          barChart({w:600,h:150,data:bars,labels:labels,color:'#006AD6'})+'</div>')},
       {k:'v',label:'车辆清单',render:()=>
         (veh.length? '<table class="tb"><thead><tr><th>车牌号</th><th>类型</th><th>司机</th><th>状态</th></tr></thead><tbody>'+
           veh.map(v=>'<tr class="clickable" data-act="open-vehicle" data-id="'+v.id+'"><td class="mono">'+esc(v.plate)+'</td><td>'+esc(v.type)+'</td><td>'+esc(v.driver)+'</td><td>'+statusPill(v.status)+'</td></tr>').join('')+

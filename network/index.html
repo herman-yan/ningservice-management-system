@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-nj-theme="era-blue" data-nj-page="network">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,13 +8,13 @@
 <style>
 :root{
   --bg:#07101e;--panel:#0d1a2c;--panel2:#10223a;--line:rgba(126,163,211,.18);
-  --text:#edf5ff;--sub:#93a9c6;--dim:#657d9e;--cyan:#22d3ee;--blue:#60a5fa;
+  --text:#edf5ff;--sub:#93a9c6;--dim:#657d9e;--cyan:#22d3ee;--blue:#2F9DF0;
   --green:#34d399;--amber:#fbbf24;--violet:#a78bfa;
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;min-height:100vh;color:var(--text);font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;
-  background:radial-gradient(1000px 560px at 78% -10%,rgba(34,211,238,.12),transparent 65%),
+  background:radial-gradient(1000px 560px at 78% -10%,rgba(56,189,248,.12),transparent 65%),
              radial-gradient(760px 520px at -8% 60%,rgba(96,165,250,.09),transparent 68%),var(--bg);}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.45;
   background-image:linear-gradient(rgba(114,153,205,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(114,153,205,.04) 1px,transparent 1px);
@@ -24,16 +24,16 @@ a{color:inherit;text-decoration:none}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:10px 0 24px}
 .brand{display:flex;align-items:center;gap:12px;min-width:0}
 .mark{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;flex:none;
-  color:var(--cyan);font-weight:800;font-size:18px;border:1px solid rgba(34,211,238,.42);
-  background:linear-gradient(145deg,#153957,#0b1b2d);box-shadow:inset 0 0 18px rgba(34,211,238,.12)}
+  color:var(--cyan);font-weight:800;font-size:18px;border:1px solid rgba(56,189,248,.42);
+  background:linear-gradient(145deg,#153957,#0b1b2d);box-shadow:inset 0 0 18px rgba(56,189,248,.12)}
 .brand b{display:block;font-size:15px;letter-spacing:.5px}.brand span{display:block;margin-top:3px;color:var(--sub);font-size:11px;letter-spacing:1px}
 .back{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;
   color:var(--sub);font-size:12px;background:rgba(13,26,44,.66);transition:.18s}
-.back:hover{color:var(--cyan);border-color:rgba(34,211,238,.46);transform:translateX(-2px)}
+.back:hover{color:var(--cyan);border-color:rgba(56,189,248,.46);transform:translateX(-2px)}
 .hero{position:relative;overflow:hidden;padding:34px 36px;border:1px solid var(--line);border-radius:20px;
   background:linear-gradient(118deg,rgba(18,44,73,.94),rgba(10,25,44,.9));box-shadow:0 22px 60px rgba(0,0,0,.2)}
 .hero::after{content:"";position:absolute;width:330px;height:330px;border-radius:50%;right:-90px;top:-190px;
-  background:radial-gradient(circle,rgba(34,211,238,.2),transparent 68%);pointer-events:none}
+  background:radial-gradient(circle,rgba(56,189,248,.2),transparent 68%);pointer-events:none}
 .kicker{color:var(--cyan);font-size:11px;font-weight:700;letter-spacing:2.4px;text-transform:uppercase}
 h1{margin:10px 0 8px;font-size:clamp(26px,4vw,38px);line-height:1.2;letter-spacing:1px}
 .hero p{margin:0;color:var(--sub);font-size:14px;line-height:1.8;max-width:760px}
@@ -84,6 +84,7 @@ footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin
 @media(max-width:600px){.shell{padding:14px 15px 26px}.topbar{align-items:flex-start}.brand span{display:none}.back{font-size:0;padding:9px}.back::before{content:"←";font-size:18px}.hero{padding:25px 22px}.hero p{font-size:12.5px}.section-head{align-items:flex-start}.network-main{padding:22px 19px 18px}.network-foot{padding:14px 19px}.network h3{font-size:17px}.network-icon{width:40px;height:40px}.features{grid-template-columns:1fr}.capabilities{grid-template-columns:1fr 1fr;gap:9px}.cap{padding:13px}.network-foot span{max-width:150px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style>
+<link rel="stylesheet" href="../assets/ningjia-era-blue.css">
 </head>
 <body>
 <div class="shell">

@@ -1,0 +1,192 @@
+/* 宁家服务「时代蓝」整站视觉令牌
+   主色取自现有宁家品牌组件 #006AD6；深蓝取自宁家 Logo #071A44。
+   仅统一品牌与交互色，不覆盖告警、风险、业务分类及第三方品牌色。 */
+:root {
+  --nj-navy: #071A44;
+  --nj-navy-2: #0B2B5B;
+  --nj-navy-3: #0B3E75;
+  --nj-era-blue: #006AD6;
+  --nj-era-blue-hover: #0057B8;
+  --nj-era-blue-bright: #2F9DF0;
+  --nj-sky: #38BDF8;
+  --nj-sky-light: #8ED8FF;
+  --nj-era-soft: #EAF3FF;
+  --nj-era-bg: #F3F7FC;
+  --nj-era-rgb: 0, 106, 214;
+  --nj-era-gradient: linear-gradient(135deg, #006AD6 0%, #008FEA 58%, #38BDF8 100%);
+  --nj-navy-gradient: linear-gradient(125deg, #071A44 0%, #0B2B5B 46%, #006AD6 118%);
+  --nj-era-on: #FFFFFF;
+}
+
+@media screen {
+  html[data-nj-theme="era-blue"] {
+    --primary: var(--nj-era-blue);
+    --blue: var(--nj-era-blue-bright);
+    --nav: var(--nj-era-blue);
+    --nav-dark: var(--nj-era-blue-hover);
+    --cyan: var(--nj-sky);
+    --gradient-primary: var(--nj-era-gradient);
+    --primary-blue: var(--nj-era-blue);
+    --blue-grad: var(--nj-era-gradient);
+    --brand-d: var(--nj-era-blue-hover);
+    --accentglow: rgba(var(--nj-era-rgb), .15);
+  }
+
+  /* 主站与质检规范库：浅蓝灰底、Logo 深蓝品牌栏、时代蓝主行动。 */
+  html[data-nj-page="home"],
+  html[data-nj-page="qc-standard"] {
+    --brand: var(--nj-navy);
+    --brand-2: var(--nj-navy-2);
+    --brand-line: var(--nj-era-blue);
+    --c-blue: var(--nj-era-blue);
+    --c-teal: #008EA8;
+    --c-indigo: #465FD4;
+    --c-green: #007F86;
+    --c-amber: #C57A13;
+    --bg: var(--nj-era-bg);
+    --bg-soft: #E8F1FA;
+    --border: #DFE8F3;
+    --border-2: #D2E0EF;
+    --text: #142A46;
+    --text-2: #526C88;
+    --text-3: #8298B0;
+    --shadow-sm: 0 1px 2px rgba(7, 26, 68, .05);
+    --shadow: 0 1px 3px rgba(7, 26, 68, .06), 0 10px 28px rgba(0, 106, 214, .07);
+    --shadow-lg: 0 4px 12px rgba(7, 26, 68, .08), 0 18px 42px rgba(0, 106, 214, .12);
+  }
+  html[data-nj-page="home"] body,
+  html[data-nj-page="qc-standard"] body {
+    background-color: var(--nj-era-bg);
+    background-image:
+      radial-gradient(900px 420px at 92% -8%, rgba(0, 106, 214, .075), transparent 68%),
+      radial-gradient(rgba(0, 106, 214, .045) 1px, transparent 1px);
+    background-size: auto, 22px 22px;
+  }
+  html[data-nj-page="home"] .topbar,
+  html[data-nj-page="qc-standard"] .topbar {
+    background: linear-gradient(115deg, rgba(7, 26, 68, .985) 0%, rgba(11, 43, 91, .975) 58%, rgba(0, 106, 214, .94) 145%);
+    box-shadow: 0 1px 0 rgba(142, 216, 255, .14), 0 7px 24px rgba(7, 26, 68, .18);
+  }
+  html[data-nj-page="home"] .hero,
+  html[data-nj-page="qc-standard"] .hero {
+    background: var(--nj-navy-gradient);
+    border: 1px solid rgba(142, 216, 255, .13);
+    box-shadow: 0 18px 46px rgba(7, 26, 68, .20), 0 4px 14px rgba(0, 106, 214, .09);
+  }
+  html[data-nj-page="home"] .hero::after,
+  html[data-nj-page="qc-standard"] .hero::after {
+    background: radial-gradient(circle, rgba(56, 189, 248, .38) 0%, rgba(0, 106, 214, .12) 42%, transparent 70%);
+  }
+  html[data-nj-page="home"] .page-kicker,
+  html[data-nj-page="qc-standard"] .page-kicker { color: var(--nj-sky-light); }
+  html[data-nj-page="home"] .section-label::before,
+  html[data-nj-page="qc-standard"] .section-label::before { background: var(--nj-era-gradient); }
+  html[data-nj-page="home"] .brand-chip,
+  html[data-nj-page="qc-standard"] .brand-chip {
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .16), 0 4px 14px rgba(0, 106, 214, .24);
+  }
+  html[data-nj-page="home"] .modal-btn { background: var(--nj-era-blue); }
+  html[data-nj-page="home"] .modal-btn:hover { background: var(--nj-era-blue-hover); }
+  html[data-nj-page="home"] .gate {
+    background: radial-gradient(1100px 560px at 50% -8%, #0B3E75 0%, #071A44 48%, #040E27 100%);
+  }
+  html[data-nj-page="home"] .gate-mark,
+  html[data-nj-page="home"] .gate-btn { background: var(--nj-era-gradient); }
+  html[data-nj-page="home"] .gate-input:focus {
+    border-color: var(--nj-era-blue);
+    box-shadow: 0 0 0 3px rgba(var(--nj-era-rgb), .15);
+  }
+
+  /* 语义明确的页面级变量映射，避免把 --brand 在深色背景和按钮中混用。 */
+  html[data-nj-page="smart-contract"] { --brand: var(--nj-era-blue-bright); }
+  html[data-nj-page="fleet-platform"] { --brand: var(--nj-navy-3); }
+  html[data-nj-page="contract-tracker"],
+  html[data-nj-page="project-board"] { --accent: var(--nj-era-blue-bright); }
+  html[data-nj-page="project-board"] { --accent-soft: var(--nj-era-soft); }
+  html[data-nj-page="recruit"] {
+    --accent: var(--nj-era-blue);
+    --accent2: var(--nj-era-soft);
+  }
+  html[data-nj-page="recruit"][data-theme="dark"] {
+    --accent: #63C5FA;
+    --accent2: #102F55;
+  }
+  html[data-nj-page="airtight-tools"] {
+    --accent: var(--nj-sky);
+    --accent2: var(--nj-era-blue-bright);
+  }
+  html[data-nj-page="airtight-tools"][data-theme="light"] {
+    --accent: var(--nj-era-blue);
+    --accent2: var(--nj-era-blue-hover);
+  }
+  html[data-nj-page="data-assets"],
+  html[data-nj-page="data-assets"] #page-assets {
+    --cyan: var(--nj-sky);
+    --cyan-light: var(--nj-sky-light);
+    --cyan-glow: rgba(var(--nj-era-rgb), .45);
+    --accent-grad: var(--nj-era-gradient);
+  }
+  html[data-nj-page="business-point"] {
+    --orange-grad: linear-gradient(135deg, #0B3E75 0%, #006AD6 100%);
+  }
+  html[data-nj-page="nev"] {
+    --accent2: var(--nj-era-blue-bright);
+    --grad: var(--nj-era-gradient);
+  }
+  html[data-nj-page="nev"] .growth-rank { color: #fff; }
+
+  /* 统一主行动、选中态和键盘焦点；不设置全局文字或 SVG 颜色。 */
+  html[data-nj-theme="era-blue"] ::selection {
+    color: #fff;
+    background: rgba(var(--nj-era-rgb), .82);
+  }
+  html[data-nj-theme="era-blue"] :focus-visible {
+    outline-color: var(--nj-era-blue-bright);
+  }
+  html[data-nj-theme="era-blue"] .btn-primary,
+  html[data-nj-theme="era-blue"] .btn.primary,
+  html[data-nj-theme="era-blue"] #page-assets .btn.primary {
+    background: var(--nj-era-gradient);
+    border-color: var(--nj-era-blue);
+    color: var(--nj-era-on);
+  }
+  html[data-nj-theme="era-blue"] .btn-primary:hover,
+  html[data-nj-theme="era-blue"] .btn.primary:hover,
+  html[data-nj-theme="era-blue"] #page-assets .btn.primary:hover {
+    filter: brightness(.96) saturate(1.06);
+  }
+  html[data-nj-theme="era-blue"] .filter-chip.active,
+  html[data-nj-theme="era-blue"] .fchip.active,
+  html[data-nj-theme="era-blue"] .ds-tab.active,
+  html[data-nj-theme="era-blue"] .chip.on,
+  html[data-nj-theme="era-blue"] .pager .pg.on {
+    background: var(--nj-era-blue);
+    border-color: var(--nj-era-blue);
+    color: var(--nj-era-on);
+  }
+  html[data-nj-theme="era-blue"] input:focus,
+  html[data-nj-theme="era-blue"] select:focus,
+  html[data-nj-theme="era-blue"] textarea:focus {
+    outline-color: var(--nj-era-blue);
+  }
+  html[data-nj-page="data-assets"] .ds-tab.active {
+    background: var(--nj-era-blue);
+    border-color: var(--nj-era-blue);
+    color: #fff;
+  }
+  html[data-nj-page="data-assets"] .brand .logo,
+  html[data-nj-page="data-assets"] #page-assets .brand .logo,
+  html[data-nj-page="data-assets"] .avatar,
+  html[data-nj-page="data-assets"] #page-assets .avatar {
+    background: var(--nj-era-gradient);
+  }
+  html[data-nj-page="network"] .mark,
+  html[data-nj-page="network-cockpit"] .logo {
+    color: var(--nj-sky-light);
+    border-color: rgba(56, 189, 248, .5);
+    background: linear-gradient(145deg, #0B3E75, #071A44);
+  }
+  html[data-nj-page="network-cockpit"] body {
+    background: radial-gradient(1200px 720px at 50% -12%, #0B2B5B 0%, #060A12 64%);
+  }
+}

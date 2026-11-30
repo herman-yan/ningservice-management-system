@@ -32,16 +32,16 @@
   }
 
   var CSS = [
-    '#identityBar { padding: 10px 12px !important; background: #172033 !important; border-bottom: 1px solid #334155 !important; }',
+    '#identityBar { padding: 10px 12px !important; background: #071A44 !important; border-bottom: 1px solid #334155 !important; }',
     '.idp-bar { display: flex; align-items: center; gap: 9px; cursor: pointer; border-radius: 8px; padding: 6px 8px; transition: background .15s; }',
     '.idp-bar:hover { background: rgba(255,255,255,.07); }',
-    '.idp-bar:focus { outline: 2px solid #3b82f6; outline-offset: 1px; }',
-    '.idp-avatar { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg,#2563eb,#60a5fa); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex: 0 0 auto; }',
+    '.idp-bar:focus { outline: 2px solid #2F9DF0; outline-offset: 1px; }',
+    '.idp-avatar { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg,#006AD6,#38BDF8); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex: 0 0 auto; }',
     '.idp-meta { flex: 1; min-width: 0; }',
     '.idp-name { font-size: 13px; font-weight: 600; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
     '.idp-role { font-size: 11px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }',
     '.idp-switch { font-size: 11px; color: #93c5fd; border: 1px solid #334155; border-radius: 6px; padding: 3px 7px; flex: 0 0 auto; white-space: nowrap; }',
-    '.idp-bar:hover .idp-switch { border-color: #3b82f6; background: rgba(59,130,246,.15); }',
+    '.idp-bar:hover .idp-switch { border-color: #2F9DF0; background: rgba(0,106,214,.15); }',
 
     '.idp-overlay { display: none; position: fixed; inset: 0; background: rgba(15,23,42,.55); z-index: 2000; align-items: flex-start; justify-content: center; padding: 48px 16px; overflow-y: auto; }',
     '.idp-overlay.show { display: flex; }',
@@ -54,15 +54,15 @@
     '.idp-body { padding: 16px 22px 4px; max-height: 62vh; overflow-y: auto; }',
     '.idp-sec { margin-bottom: 18px; }',
     '.idp-sec-h { display: flex; align-items: center; font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 9px; }',
-    '.idp-step { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: #2563eb; color: #fff; font-size: 11px; font-weight: 700; margin-right: 7px; }',
-    '.idp-link { margin-left: auto; background: none; border: none; color: #2563eb; font-size: 12px; cursor: pointer; padding: 2px 4px; }',
+    '.idp-step { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: #006AD6; color: #fff; font-size: 11px; font-weight: 700; margin-right: 7px; }',
+    '.idp-link { margin-left: auto; background: none; border: none; color: #006AD6; font-size: 12px; cursor: pointer; padding: 2px 4px; }',
     '.idp-link:hover { text-decoration: underline; }',
     '.idp-search { width: 100%; font-size: 13px; padding: 8px 11px; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 9px; color: #0f172a; }',
-    '.idp-search:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.12); }',
+    '.idp-search:focus { outline: none; border-color: #006AD6; box-shadow: 0 0 0 3px rgba(0,106,214,.12); }',
     '.idp-chips { display: flex; flex-wrap: wrap; gap: 7px; }',
     '.idp-chip { position: relative; font-size: 12px; padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 999px; cursor: pointer; color: #334155; background: #fff; transition: all .12s; user-select: none; }',
-    '.idp-chip:hover { border-color: #2563eb; color: #2563eb; background: #eff6ff; }',
-    '.idp-chip.on { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 600; }',
+    '.idp-chip:hover { border-color: #006AD6; color: #006AD6; background: #EAF3FF; }',
+    '.idp-chip.on { background: #006AD6; border-color: #006AD6; color: #fff; font-weight: 600; }',
     '.idp-chip .idp-hide { margin-left: 5px; color: #94a3b8; font-weight: 700; }',
     '.idp-chip .idp-hide:hover { color: #dc2626; }',
     '.idp-chip-h { border-style: dashed; color: #94a3b8; }',
@@ -70,8 +70,8 @@
     '.idp-roles { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }',
     '@media (max-width: 560px) { .idp-roles { grid-template-columns: 1fr; } }',
     '.idp-rolecard { text-align: left; border: 1px solid #cbd5e1; background: #fff; border-radius: 10px; padding: 9px 11px; cursor: pointer; transition: all .12s; }',
-    '.idp-rolecard:hover { border-color: #2563eb; background: #f8fafc; }',
-    '.idp-rolecard.on { border-color: #2563eb; background: #eff6ff; box-shadow: 0 0 0 1px #2563eb inset; }',
+    '.idp-rolecard:hover { border-color: #006AD6; background: #f8fafc; }',
+    '.idp-rolecard.on { border-color: #006AD6; background: #EAF3FF; box-shadow: 0 0 0 1px #006AD6 inset; }',
     '.idp-rolecard .rc-t { font-size: 13px; font-weight: 600; color: #0f172a; display: flex; align-items: center; gap: 6px; }',
     '.idp-rolecard .rc-d { font-size: 11px; color: #64748b; line-height: 1.5; margin-top: 3px; }',
     '.idp-tag { font-size: 10px; font-weight: 500; padding: 1px 6px; border-radius: 999px; }',
@@ -87,8 +87,8 @@
     '.idp-acts { display: flex; gap: 8px; }',
     '.idp-btn { font-size: 13px; padding: 7px 16px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #334155; cursor: pointer; }',
     '.idp-btn:hover { background: #f1f5f9; }',
-    '.idp-btn-p { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 600; }',
-    '.idp-btn-p:hover { background: #1d4ed8; }',
+    '.idp-btn-p { background: #006AD6; border-color: #006AD6; color: #fff; font-weight: 600; }',
+    '.idp-btn-p:hover { background: #0057B8; }',
     '.idp-btn-p:disabled { background: #cbd5e1; border-color: #cbd5e1; cursor: not-allowed; }',
     '.idp-manage { background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 11px; margin-bottom: 11px; }',
     '.idp-mrow { display: flex; gap: 8px; }',
@@ -98,7 +98,7 @@
 
     /* 锁定态：账号菜单（登录后身份只读，只提供口令/权限/退出） */
     '.idp-acc { display: flex; align-items: center; gap: 11px; padding: 14px 20px 12px; border-bottom: 1px solid #e2e8f0; }',
-    '.idp-acc-av { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg,#2563eb,#60a5fa); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; flex: 0 0 auto; }',
+    '.idp-acc-av { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg,#006AD6,#38BDF8); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; flex: 0 0 auto; }',
     '.idp-acc-nm { font-size: 14.5px; font-weight: 700; color: #0f172a; }',
     '.idp-acc-rl { font-size: 11.5px; color: #64748b; margin-top: 2px; }',
     '.idp-menu { padding: 8px; }',
@@ -258,7 +258,7 @@
         '<div class="idp-acc">' +
           '<div class="idp-acc-av">' + esc((cur.name || '?').slice(0, 1)) + '</div>' +
           '<div style="flex:1;min-width:0">' +
-            '<div class="idp-acc-nm">' + esc(cur.name || '未署名') + (isAdmin ? ' <span class="idp-tag ro" style="background:#dbeafe;color:#1d4ed8">管理员</span>' : '') + '</div>' +
+            '<div class="idp-acc-nm">' + esc(cur.name || '未署名') + (isAdmin ? ' <span class="idp-tag ro" style="background:#dbeafe;color:#0057B8">管理员</span>' : '') + '</div>' +
             '<div class="idp-acc-rl">' + esc(roleLabel(cur.role)) + ro + '</div>' +
           '</div>' +
           '<button class="idp-x" onclick="IDP.close()" aria-label="关闭">×</button>' +
