@@ -1,0 +1,146 @@
+// 跨设备共享同步模块单测：node assets/shared-store.test.cjs
+const assert = require('assert');
+const S = require('./shared-store.js');
+
+let pass = 0, fail = 0;
+const pending = [];
+function ok(name, fn) {
+  const done = (e) => {
+    if (e) { fail++; console.log('  FAIL ' + name + ' -> ' + e.message); }
+    else { pass++; console.log('  PASS ' + name); }
+  };
+  try {
+    const r = fn();
+    if (r && typeof r.then === 'function') pending.push(r.then(() => done(null), done));
+    else done(null);
+  } catch (e) { done(e); }
+}
+function mkStore(seed) {
+  const m = {};
+  Object.keys(seed || {}).forEach(k => {
+    const v = seed[k];
+    m[k] = (typeof v === 'string') ? v : JSON.stringify(v);
+  });
+  return {
+    getItem: k => (k in m ? m[k] : null),
+    setItem: (k, v) => { m[k] = String(v); },
+    _map: m
+  };
+}
+const NOW = '2026-11-30T10:00:00.000Z';
+
+console.log('== 共享同步模块 ==');
+
+ok('packLocal 汇总工单/账号/名单三类数据', () => {
+  const st = mkStore({
+    station_mgmt_data: { warrantyOrders: [{ id: 'WN-1', status: '在修' }], nonWarrantyOrders: [], unclassifiedOrders: [], engineers: ['刘珍'], reporters: [], idCounters: {} },
+    nj_accounts: [{ name: '赵轩', role: 'ADMIN' }],
+    af_namebook: { extra: ['张三'], hidden: [] }
+  });
+  const p = S.packLocal(st, { now: NOW });
+  assert.strictEqual(p.data.station_mgmt_data.warrantyOrders[0].id, 'WN-1');
+  assert.strictEqual(p.data.station_mgmt_data.engineers[0], '刘珍');
+  assert.strictEqual(p.data.nj_accounts[0].name, '赵轩');
+  assert.strictEqual(p.data.af_namebook.extra[0], '张三');
+  assert.strictEqual(p.stamp, NOW);
+});
+
+ok('packLocal 给指定变更工单打同步时间戳', () => {
+  const st = mkStore({
+    station_mgmt_data: { warrantyOrders: [{ id: 'WN-1', status: '在修' }, { id: 'WN-2', status: '已竣工' }], nonWarrantyOrders: [], unclassifiedOrders: [] }
+  });
+  const p = S.packLocal(st, { now: NOW, touched: { ids: ['WN-2'] } });
+  assert.strictEqual(p.data.station_mgmt_data.warrantyOrders[0]._syncAt, undefined);
+  assert.strictEqual(p.data.station_mgmt_data.warrantyOrders[1]._syncAt, NOW);
+});
+
+ok('packLocal 不改动本机存储里的原对象', () => {
+  const st = mkStore({ station_mgmt_data: { warrantyOrders: [{ id: 'WN-1', status: '在修' }] } });
+  S.packLocal(st, { now: NOW });
+  const raw = JSON.parse(st.getItem('station_mgmt_data'));
+  assert.strictEqual(raw.warrantyOrders[0]._syncAt, undefined);
+});
+
+ok('packLocal 容忍空存储与脏数据', () => {
+  const p = S.packLocal(mkStore({ station_mgmt_data: '{坏', nj_accounts: 'null' }));
+  assert.deepStrictEqual(p.data.station_mgmt_data.warrantyOrders, []);
+  assert.deepStrictEqual(p.data.nj_accounts, []);
+});
+
+ok('applyToLocal 把公共数据写回本机三类键', () => {
+  const st = mkStore({});
+  const r = S.applyToLocal(st, {
+    station_mgmt_data: { warrantyOrders: [{ id: 'WN-9' }] },
+    nj_accounts: [{ name: '刘晓' }],
+    af_namebook: { extra: ['李四'], hidden: [] }
+  });
+  assert.deepStrictEqual(r, { orders: true, accounts: true, namebook: true });
+  assert.strictEqual(JSON.parse(st.getItem('station_mgmt_data')).warrantyOrders[0].id, 'WN-9');
+  assert.strictEqual(JSON.parse(st.getItem('nj_accounts'))[0].name, '刘晓');
+  assert.strictEqual(JSON.parse(st.getItem('af_namebook')).extra[0], '李四');
+});
+
+ok('applyToLocal 兼容带 data 包装的响应', () => {
+  const st = mkStore({});
+  S.applyToLocal(st, {
+    data: { station_mgmt_data: { warrantyOrders: [{ id: 'NW-1' }] }, nj_accounts: [], af_namebook: {} }
+  });
+  assert.strictEqual(JSON.parse(st.getItem('station_mgmt_data')).warrantyOrders[0].id, 'NW-1');
+});
+
+ok('applyToLocal 不触碰会话身份键', () => {
+  const st = mkStore({ af_identity: JSON.stringify({ name: '赵轩', role: 'ADMIN' }) });
+  S.applyToLocal(st, { station_mgmt_data: {}, nj_accounts: [] });
+  assert.strictEqual(JSON.parse(st.getItem('af_identity')).name, '赵轩');
+});
+
+ok('pull 拿到公共数据并自动落本机', async () => {
+  const st = mkStore({});
+  const fake = async () => ({ ok: true, status: 200, json: async () => ({
+    ok: true, hasData: true, rev: 3, updatedAt: NOW,
+    data: { station_mgmt_data: { warrantyOrders: [{ id: 'WN-5' }] }, nj_accounts: [], af_namebook: {} }
+  }) });
+  const r = await S.pull(st, { fetchImpl: fake });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.rev, 3);
+  assert.strictEqual(r.applied.orders, true);
+  assert.strictEqual(JSON.parse(st.getItem('station_mgmt_data')).warrantyOrders[0].id, 'WN-5');
+});
+
+ok('pull 公共副本为空时不覆盖本机', async () => {
+  const st = mkStore({ station_mgmt_data: JSON.stringify({ warrantyOrders: [{ id: 'WN-1' }] }) });
+  const fake = async () => ({ ok: true, status: 200, json: async () => ({ ok: true, hasData: false, rev: 0, data: null }) });
+  const r = await S.pull(st, { fetchImpl: fake });
+  assert.strictEqual(r.hasData, false);
+  assert.strictEqual(JSON.parse(st.getItem('station_mgmt_data')).warrantyOrders[0].id, 'WN-1');
+});
+
+ok('push 发送打包数据并返回服务端版本', async () => {
+  const st = mkStore({ station_mgmt_data: { warrantyOrders: [{ id: 'WN-1' }] }, nj_accounts: [], af_namebook: {} });
+  let sent = null;
+  const fake = async (url, init) => {
+    sent = { url, init, body: JSON.parse(init.body) };
+    return { ok: true, status: 200, json: async () => ({ ok: true, rev: 7, updatedAt: NOW, data: sent.body.data, persisted: true, msg: '共享数据已保存' }) };
+  };
+  const r = await S.push(st, { fetchImpl: fake });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.rev, 7);
+  assert.strictEqual(sent.body.data.station_mgmt_data.warrantyOrders[0].id, 'WN-1');
+  assert.strictEqual(sent.init.headers['x-relay-key'].length > 0, true);
+});
+
+ok('push 网络失败返回明确错误', async () => {
+  const st = mkStore({});
+  const fake = async () => ({ ok: false, status: 503 });
+  const r = await S.push(st, { fetchImpl: fake });
+  assert.strictEqual(r.ok, false);
+  assert.ok(r.msg.indexOf('503') >= 0);
+});
+
+// 异步用例用队列串行执行，保证统计完成后再退出
+(async () => {
+  await Promise.all(pending);
+  console.log('\n----------------------------------------');
+  console.log('PASS ' + pass + ' / FAIL ' + fail);
+  process.exit(fail ? 1 : 0);
+})();

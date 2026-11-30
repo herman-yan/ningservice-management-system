@@ -436,12 +436,28 @@
       };
     } catch (e) { return { extra: [], hidden: [] }; }
   }
+  // 名单变更钩子：页面用它把人员名单同步到公共副本（跨设备共享）。
+  var nameBookChangeHooks = [];
+  function onNameBookChange(fn) {
+    if (typeof fn === 'function') nameBookChangeHooks.push(fn);
+    return function () {
+      var i = nameBookChangeHooks.indexOf(fn);
+      if (i >= 0) nameBookChangeHooks.splice(i, 1);
+    };
+  }
+  function fireNameBookChange() {
+    nameBookChangeHooks.slice().forEach(function (fn) {
+      try { fn(); } catch (e) {}
+    });
+  }
+
   function setNameBook(book, storage) {
     var b = {
       extra: ((book && book.extra) || []).filter(isRealName),
       hidden: ((book && book.hidden) || []).map(normName).filter(Boolean)
     };
     try { (storage || root.localStorage).setItem(NAMEBOOK_KEY, JSON.stringify(b)); } catch (e) {}
+    fireNameBookChange();
     return b;
   }
   // 最终名单 = 台账提取 ∪ 手动补充 − 手动隐藏
@@ -492,6 +508,7 @@
     getIdentity: getIdentity, setIdentity: setIdentity, flowOf: flowOf,
     normName: normName, samePerson: samePerson, isRealName: isRealName,
     collectNames: collectNames, getNameBook: getNameBook, setNameBook: setNameBook,
+    onNameBookChange: onNameBookChange,
     nameRoster: nameRoster
   };
 

@@ -184,9 +184,26 @@
     } catch (e) { return emptyDb(); }
   }
 
+  // 账号库变更钩子：页面用它把账号配置同步到公共副本（跨设备共享）。
+  // 纯逻辑层不主动依赖网络，钩子缺省时行为完全不变。
+  var onChangeHooks = [];
+  function onChange(fn) {
+    if (typeof fn === 'function') onChangeHooks.push(fn);
+    return function () {
+      var i = onChangeHooks.indexOf(fn);
+      if (i >= 0) onChangeHooks.splice(i, 1);
+    };
+  }
+  function fireChange(reason) {
+    onChangeHooks.slice().forEach(function (fn) {
+      try { fn(reason); } catch (e) {}
+    });
+  }
+
   function save(db) {
     var d = db && Array.isArray(db.accounts) ? db : emptyDb();
     try { store().setItem(ACCOUNTS_KEY, JSON.stringify({ version: DB_VERSION, accounts: d.accounts })); } catch (e) {}
+    fireChange('accounts');
     return d;
   }
 
@@ -520,6 +537,7 @@
     bootstrap: bootstrap,
     emergencyReset: emergencyReset,
     seedAdmins: seedAdmins,
+    onChange: onChange,
     SEED_ADMINS: SEED_ADMINS,
     nameCandidates: nameCandidates
   };

@@ -29,7 +29,7 @@ const HANDLES = {
   read: ['APP', 'ME', 'currentPage'],
   fns: ['renderAllOrders', 'afAllOrders', 'afAcceptedPending', 'afWaitDays', 'afUnclassified',
     'classifyUnclassified', 'classifySheetRows', 'afCommitImport', 'filterAllCategory',
-    'applyAllFilter', 'customerOptionsHtml']
+    'applyAllFilter', 'customerOptionsHtml', 'renderAllRows', 'afSortByRegisterDateDesc']
 };
 
 const { els, T, store, runError } = loadPage('work-order/index.html', Object.assign({ storage: seed }, HANDLES));
@@ -48,6 +48,18 @@ ok('总览页面呈现分类标签与三类单据', () => {
   ['工单总览', '保内', '保外', '未分类', 'WN-000001', 'NW-000001', 'U-000001'].forEach(s => {
     assert.ok(html.indexOf(s) >= 0, '缺少 ' + s);
   });
+});
+ok('总览表格按登记日期倒序（最新在前）', () => {
+  // 种子里日期依次 11-10 / 11-11 / 11-12，未分类无日期应排最后
+  const want = ['NW-000001', 'WN-000002', 'WN-000001', 'U-000001'];
+  const html = T.renderAllOrders();
+  const rows = html.slice(html.indexOf('id="allTableBody"'));
+  const idsInOrder = want.filter(id => rows.indexOf(id) >= 0)
+    .sort((a, b) => rows.indexOf(a) - rows.indexOf(b));
+  assert.strictEqual(JSON.stringify(idsInOrder), JSON.stringify(want), '表格行顺序未按登记日期倒序');
+  // 直接用排序函数验证：空日期沉底，其余从新到旧
+  const sorted = T.afSortByRegisterDateDesc(T.afAllOrders()).map(x => x.o.id);
+  assert.strictEqual(JSON.stringify(sorted), JSON.stringify(want));
 });
 ok('已接单未进行池子只收未开工的已接单单', () => {
   const p = T.afAcceptedPending();

@@ -1,5 +1,5 @@
-
-<html lang="zh-CN" data-nj-theme="era-blue" data-nj-page="work-order">
+<!DOCTYPE html>
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -242,7 +242,6 @@ tbody tr { cursor: pointer; }
   .main { margin-left: 0; }
 }
 </style>
-<link rel="stylesheet" href="../assets/ningjia-era-blue.css">
 </head>
 <body>
 
@@ -299,6 +298,7 @@ tbody tr { cursor: pointer; }
 <script src="../assets/aftersales-guardrails.js"></script>
 <script src="../assets/customer-options.js"></script>
 <script src="../assets/dispatch-notify.js"></script>
+<script src="../assets/shared-store.js"></script>
 <script src="../assets/identity-panel.js"></script>
 <script src="../assets/auth-core.js"></script>
 <script src="../assets/auth-gate.js"></script>
@@ -356,11 +356,117 @@ function loadData() {
   return getDefaultData();
 }
 
+// ===== 跨设备共享同步 =====
+// 每台设备各自存浏览器本地，因此需要把工单/账号/名单汇总到公共副本。
+// saveData 统一在这里：先识别本次真正变化的工单，打上同步时间戳，再写本机 + 调度推送。
+let _lastSavedSnapshot = null;
+let _syncTimer = null;
+let _syncing = false;
+let _syncPending = false;
+
+function afCaptureSnapshot(data) {
+  const snap = {};
+  ['warrantyOrders', 'nonWarrantyOrders', 'unclassifiedOrders'].forEach(k => {
+    snap[k] = (data[k] || []).map(o => ({ id: o.id, json: JSON.stringify(o) }));
+  });
+  return snap;
+}
+
+function afChangedIds(data) {
+  const ids = [];
+  const prev = _lastSavedSnapshot || {};
+  const lists = ['warrantyOrders', 'nonWarrantyOrders', 'unclassifiedOrders'];
+  lists.forEach(k => {
+    const before = {};
+    (prev[k] || []).forEach(x => { before[String(x.id)] = x.json; });
+    (data[k] || []).forEach(o => {
+      const id = String(o.id || '');
+      const nowJson = JSON.stringify(o);
+      // 去掉上次写入的同步戳后比较，避免自己触发的戳被当成新变化
+      const clean = nowJson.replace(/,"_syncAt":"[^"]*"/, '');
+      if (!id || before[id] !== clean) ids.push(id);
+    });
+    // 删除的记录也纳入推送（全量快照会带上最新数组）
+  });
+  return ids;
+}
+
+function afScheduleSync(immediate) {
+  if (typeof SHARED_STORE === 'undefined') return;
+  if (_syncTimer) clearTimeout(_syncTimer);
+  const run = () => { _syncTimer = null; afPushShared(); };
+  _syncTimer = setTimeout(run, immediate ? 0 : 1200);
+}
+
+function afPushShared() {
+  if (typeof SHARED_STORE === 'undefined') return Promise.resolve({ ok: false, msg: '同步模块未加载' });
+  if (_syncing) { _syncPending = true; return Promise.resolve({ ok: false, msg: '同步进行中' }); }
+  _syncing = true;
+  return SHARED_STORE.push(localStorage).then(r => {
+    _syncing = false;
+    if (r.ok && typeof afShowSyncStatus === 'function') afShowSyncStatus('已同步到公共数据（第 ' + r.rev + ' 版）', r.persisted ? 'success' : 'error');
+    if (_syncPending) { _syncPending = false; afScheduleSync(true); }
+    return r;
+  }).catch(() => { _syncing = false; return { ok: false, msg: '同步失败' }; });
+}
+
 function saveData(data) {
+  try {
+    const touched = afChangedIds(data);
+    if (touched.length && typeof SHARED_STORE !== 'undefined') {
+      const stamp = SHARED_STORE.nowIso();
+      const set = {}; touched.forEach(id => { set[id] = true; });
+      ['warrantyOrders', 'nonWarrantyOrders', 'unclassifiedOrders'].forEach(k => {
+        (data[k] || []).forEach(o => { if (set[String(o.id)]) o._syncAt = stamp; });
+      });
+    }
+  } catch (e) { /* 打戳失败不影响本机保存 */ }
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  _lastSavedSnapshot = afCaptureSnapshot(data);
+  afScheduleSync(false);
 }
 
 let APP = loadData();
+_lastSavedSnapshot = afCaptureSnapshot(APP);
+
+// 同步状态显示在顶部状态栏（不打断操作）
+function afShowSyncStatus(msg, type) {
+  if (typeof showUploadStatus === 'function') showUploadStatus('☁ ' + msg, type || 'info');
+}
+
+// 账号库、人员名单任一被修改，也推送到公共副本
+if (typeof AUTH !== 'undefined' && AUTH.onChange) AUTH.onChange(() => afScheduleSync(false));
+if (typeof AFG !== 'undefined' && AFG.onNameBookChange) AFG.onNameBookChange(() => afScheduleSync(false));
+
+// 手动同步按钮：把本机推上去，再拉回公共副本（管理员可见）
+async function afSyncNow() {
+  if (typeof SHARED_STORE === 'undefined') return showUploadStatus('同步模块未加载', 'error');
+  showUploadStatus('☁ 正在同步…', 'info');
+  const up = await afPushShared();
+  if (!up.ok) return showUploadStatus('☁ 同步失败：' + up.msg, 'error');
+  const down = await SHARED_STORE.pull(localStorage);
+  if (!down.ok) return showUploadStatus('☁ 推送成功，但拉取失败：' + down.msg, 'error');
+  if (down.hasData && down.applied) {
+    APP = loadData();
+    _lastSavedSnapshot = afCaptureSnapshot(APP);
+    renderIdentityBar(); afApplyNavPermission(); renderPage();
+  }
+  showUploadStatus('☁ 已与公共数据同步（第 ' + down.rev + ' 版）', 'success');
+}
+
+// 启动时拉取公共副本；本机为空则以公共数据为准，避免两台设备各存各的。
+async function afPullSharedOnBoot() {
+  if (typeof SHARED_STORE === 'undefined') return null;
+  const r = await SHARED_STORE.pull(localStorage);
+  if (!r.ok || !r.hasData || !r.applied) return r;
+  APP = loadData();
+  DATA_STALE = false;
+  _lastSavedSnapshot = afCaptureSnapshot(APP);
+  renderIdentityBar();
+  afApplyNavPermission();
+  renderPage();
+  return r;
+}
 
 // ===== 岗位身份 + 流转护栏（逻辑与用例见 assets/aftersales-guardrails.js）=====
 if (typeof AFG === 'undefined') {
@@ -1091,10 +1197,14 @@ function afActionButtons(kind, o) {
 
 
 function genId(prefix) {
-  APP.idCounters[prefix]++;
-  saveData(APP);
-  const n = String(APP.idCounters[prefix]).padStart(6, '0');
-  return prefix === 'wn' ? `WN-${n}` : `NW-${n}`;
+  // 跨设备共享后编号必须全局唯一，否则两台设备都生成 WN-000001 会互相覆盖。
+  // 用「时间 + 设备标识 + 序号」，老数据既有编号不受影响。
+  APP.idCounters[prefix] = (APP.idCounters[prefix] || 0) + 1;
+  const d = new Date();
+  const p2 = n => String(n).padStart(2, '0');
+  const stamp = String(d.getFullYear()).slice(2) + p2(d.getMonth() + 1) + p2(d.getDate()) + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds());
+  const seq = String(APP.idCounters[prefix]).padStart(4, '0');
+  return (prefix === 'wn' ? 'WN-' : 'NW-') + stamp + '-' + afDeviceSalt() + seq;
 }
 
 // ===== PAGE ROUTER =====
@@ -1386,7 +1496,22 @@ function openOrderDetail(kind, id) {
   return openUnclassifiedForm(id);
 }
 
+// 总览表格统一按登记日期倒序（最新在前）；无日期的排到最后，同类日期再按编号稳定排序。
+// 放在渲染层做，初始加载与筛选后都能保持同一口径。
+function afSortByRegisterDateDesc(list) {
+  return (list || []).slice().sort((a, b) => {
+    const da = String((a.o && (a.o.registerDate || a.o.requestDate)) || '');
+    const db = String((b.o && (b.o.registerDate || b.o.requestDate)) || '');
+    if (da && db && da !== db) return db.localeCompare(da); // 倒序：大的在前
+    if (da && !db) return -1;
+    if (!da && db) return 1;
+    const ia = String((a.o && a.o.id) || ''), ib = String((b.o && b.o.id) || '');
+    return ib.localeCompare(ia);
+  });
+}
+
 function renderAllRows(list) {
+  list = afSortByRegisterDateDesc(list);
   if (!list.length) return '<tr><td colspan="10" style="text-align:center;color:var(--text-secondary);padding:40px">暂无匹配工单</td></tr>';
   return list.map(x => {
     const o = x.o;
@@ -1424,6 +1549,7 @@ function renderAllOrders() {
         <button class="btn btn-outline" onclick="sendPendingDigest(true)">🔔 推送待跟进提醒</button>
         ${ME.role === 'ADMIN' ? '<button class="btn btn-outline" onclick="openAtSettings()" title="设置派单提醒@名单">⚙ 钉钉@设置</button>' : ''}
         ${ME.role === 'ADMIN' ? '<button class="btn btn-outline" onclick="openAllNotes()" title="查看所有工单的全部备注">📝 全部备注</button>' : ''}
+        <button class="btn btn-outline" onclick="afSyncNow()" title="与公共副本立即同步：多人多设备看到同一份数据">☁ 立即同步</button>
         <button class="btn btn-outline" onclick="afReloadSeedData()" title="清空本机数据并重新载入站点台账">⟳ 重新载入台账</button>
       </div>
     </div>
@@ -1483,9 +1609,29 @@ function filterAllCategory(cat) { allCatFilter = cat; applyAllFilter(); }
 function filterAllStatus(v) { allStatusFilter = v; applyAllFilter(); }
 function searchAllOrders(t) { allSearchText = t; applyAllFilter(); }
 
+// 工单编号：跨设备共享后，纯自增编号会撞号（两台设备都生成 WN-000001）。
+// 改为「日期时间 + 序号」的全局唯一格式，老数据既有编号不受影响。
+let _deviceSalt = '';
+function afDeviceSalt() {
+  if (_deviceSalt) return _deviceSalt;
+  try {
+    let s = localStorage.getItem('nj_device_salt');
+    if (!s) {
+      s = Math.random().toString(36).slice(2, 6).toUpperCase();
+      localStorage.setItem('nj_device_salt', s);
+    }
+    _deviceSalt = s;
+  } catch (e) { _deviceSalt = 'XXXX'; }
+  return _deviceSalt;
+}
+
 function nextOrderId(prefix) {
   APP.idCounters[prefix] = (APP.idCounters[prefix] || 0) + 1;
-  return (prefix === 'wn' ? 'WN-' : 'NW-') + String(APP.idCounters[prefix]).padStart(6, '0');
+  const d = new Date();
+  const p2 = n => String(n).padStart(2, '0');
+  const stamp = String(d.getFullYear()).slice(2) + p2(d.getMonth() + 1) + p2(d.getDate()) + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds());
+  const seq = String(APP.idCounters[prefix]).padStart(4, '0');
+  return (prefix === 'wn' ? 'WN-' : 'NW-') + stamp + '-' + afDeviceSalt() + seq;
 }
 
 // 未分类工单人工归类：进入对应台账后走各自原有流程，不破坏历史事实
@@ -3311,6 +3457,12 @@ function downloadTemplate() {
 
 // ===== INIT =====
 async function initApp() {
+  // 先用当前本机数据同步渲染一次，保证首屏立即可见（也兼容无 fetch 的轻量环境）
+  renderIdentityBar();
+  afApplyNavPermission();
+  renderPage();
+  syncAtDirectoryOnBoot();
+
   // 是否需要从站点拉取（首次 / 版本过期 / 用户手动清空）
   let hasData = false;
   try {
@@ -3323,13 +3475,15 @@ async function initApp() {
     }
   } catch(e) {}
 
-  // 先用当前数据同步渲染一次，保证首屏立即可见（也兼容无 fetch 的轻量环境）
-  renderIdentityBar();
-  afApplyNavPermission();
-  renderPage();
-  syncAtDirectoryOnBoot();
+  // 跨设备公共副本：多台设备从此看到同一份工单/账号/名单。
+  // 放在首屏渲染之后，避免阻塞；拉到数据后再重渲染一次。
+  let sharedApplied = false;
+  try {
+    const sr = await afPullSharedOnBoot();
+    sharedApplied = !!(sr && sr.ok && sr.hasData && sr.applied && sr.applied.orders);
+  } catch (e) { /* 公共副本不可用则退回本机数据 */ }
 
-  if (!hasData || DATA_STALE) {
+  if ((!hasData || DATA_STALE) && !sharedApplied) {
     const base = 'https://herman-yan.github.io/ningservice-management-system/work-order/';
     try {
       const [wnResp, nwResp, uResp] = await Promise.all([
