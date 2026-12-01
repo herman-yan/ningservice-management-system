@@ -138,6 +138,10 @@ tbody tr { cursor: pointer; }
 .form-group.full { grid-column: 1 / -1; }
 .form-label { font-size: 12px; font-weight: 500; color: var(--text-secondary); margin-bottom: 6px; }
 .form-label .required { color: var(--danger); margin-left: 2px; }
+.form-label .optional { color: #94a3b8; font-size: 10px; font-weight: 400; margin-left: 5px; padding: 1px 5px; background: #f1f5f9; border-radius: 8px; }
+.detail-section.site-info { background: #f8fbff; border: 1px solid #dbeafe; border-radius: 8px; padding: 16px; }
+.detail-section.site-info .detail-section-title { color: var(--primary); border-bottom-color: #dbeafe; }
+.site-info input[type="datetime-local"] { min-height: 34px; }
 .form-input, .form-select, .form-textarea { padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; font-family: inherit; transition: border-color .15s; }
 .form-input:focus, .form-select:focus, .form-textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,.1); }
 .form-textarea { min-height: 60px; resize: vertical; }
@@ -187,23 +191,77 @@ tbody tr { cursor: pointer; }
 /* Actions in table */
 .action-group { display: flex; gap: 4px; }
 
-/* Responsive */
+/* Responsive — 手机优先：菜单收为抽屉，正文占满宽度；表格横向滑动 */
 @media (max-width: 768px) {
-  .sidebar { width: 180px; font-size: 12px; }
-  .sidebar-brand { font-size: 13px; padding: 8px; }
-  .sidebar-brand small { font-size: 9px; }
-  .nav-item { padding: 6px 8px; font-size: 11px; }
-  .nav-item .icon { font-size: 13px; }
-  .nav-section { font-size: 9px; padding: 5px 8px 2px; }
-  .nav-badge { font-size: 9px; padding: 1px 4px; }
-  .main { margin-left: 180px; }
-  .form-grid { grid-template-columns: 1fr; }
+  :root { --sidebar-w: 0px; }
+  .sidebar {
+    width: 78px; font-size: 11px; z-index: 300;
+    box-shadow: 2px 0 12px rgba(0,0,0,.18);
+    transform: translateX(-100%); transition: transform .2s ease;
+  }
+  .sidebar.open { transform: translateX(0); }
+  .sidebar-brand { font-size: 11px; padding: 10px 4px; text-align: center; word-break: break-all; }
+  .sidebar-brand small { display: none; }
+  .nav-item { padding: 9px 4px; font-size: 10px; flex-direction: column; gap: 2px; text-align: center; border-left-width: 2px; }
+  .nav-item .icon { font-size: 16px; width: auto; margin: 0; }
+  .nav-section { font-size: 8px; padding: 8px 2px 3px; text-align: center; letter-spacing: 0; }
+  .nav-badge { font-size: 9px; padding: 0 4px; margin-left: 0; }
+  .nav-item button { font-size: 10px; }
+  .main { margin-left: 0; padding: 12px; }
+  .menu-toggle {
+    position: fixed; left: 10px; bottom: 16px; z-index: 350; display: flex;
+    align-items: center; justify-content: center; width: 48px; height: 48px;
+    border: none; border-radius: 50%; background: var(--primary); color: #fff;
+    font-size: 20px; box-shadow: 0 4px 16px rgba(37,99,235,.4); cursor: pointer;
+  }
+  .sidebar-backdrop {
+    display: none; position: fixed; inset: 0; background: rgba(15,23,42,.45);
+    z-index: 290;
+  }
+  .sidebar-backdrop.show { display: block; }
+  .form-grid { grid-template-columns: 1fr; gap: 12px; }
+  .detail-grid { grid-template-columns: 1fr !important; gap: 10px; }
+  .qc-gates { grid-template-columns: 1fr; }
+  .page-header { flex-direction: column; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+  .page-header > div:last-child { width: 100%; }
+  .page-title { font-size: 19px; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .stat-card { padding: 10px; }
+  .stat-number { font-size: 22px; }
+  .stat-label { font-size: 10px; }
+  .filter-bar { gap: 8px; }
+  .filter-bar .form-input, .filter-bar .form-select { flex: 1 1 140px; min-width: 0; }
+  .search-input { min-width: 0; width: 100%; }
+  .type-tab { padding: 10px 14px; }
+  .time-filter { width: 100%; overflow-x: auto; }
+  .time-btn { padding: 8px 12px; }
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { font-size: 12px; min-width: 560px; }
+  thead th, tbody td { padding: 8px; }
+  .action-group { flex-wrap: wrap; }
+  .pipeline-step { padding: 8px 12px; font-size: 12px; }
   .header { padding: 8px 10px; }
   .header h1 { font-size: 14px; }
   .content { padding: 10px; }
-  .stat-card { padding: 8px; }
   .stat-value { font-size: 18px; }
   .stat-label { font-size: 10px; }
+  /* 弹窗：手机端接近全屏，输入控件加大便于点按，底部按钮可换行 */
+  .modal-overlay { padding: 0; align-items: stretch; }
+  .modal { max-width: 100%; max-height: 100vh; height: 100vh; border-radius: 0; display: flex; flex-direction: column; }
+  .modal-header { padding: 12px 16px; }
+  .modal-title { font-size: 15px; }
+  .modal-body { padding: 14px 16px; flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .modal-footer { padding: 10px 16px; flex-wrap: wrap; gap: 8px; }
+  .modal-footer .btn { flex: 1 1 auto; justify-content: center; min-height: 40px; }
+  .form-input, .form-select, .form-textarea { font-size: 16px; padding: 10px 12px; min-height: 42px; }
+  .form-textarea { min-height: 80px; }
+  .btn { min-height: 38px; padding: 8px 14px; }
+  .btn-sm { min-height: 32px; padding: 6px 10px; font-size: 12px; }
+  .detail-section.site-info { padding: 12px; }
+  .idp-modal { max-height: 94vh; }
+}
+@media (min-width: 769px) {
+  .menu-toggle, .sidebar-backdrop { display: none !important; }
 }
 
 /* Upload */
@@ -245,8 +303,12 @@ tbody tr { cursor: pointer; }
 </head>
 <body>
 
+<!-- 手机端菜单抽屉：开关 + 半透明遮罩 -->
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="afCloseMenu()"></div>
+<button type="button" class="menu-toggle" id="menuToggle" aria-label="打开菜单" onclick="afToggleMenu()">☰</button>
+
 <!-- Sidebar -->
-<div class="sidebar">
+<div class="sidebar" id="appSidebar">
   <div class="sidebar-brand">
     ⚡ 服务站管理
     <small>工单全流程管理</small>
@@ -1207,10 +1269,27 @@ function genId(prefix) {
   return (prefix === 'wn' ? 'WN-' : 'NW-') + stamp + '-' + afDeviceSalt() + seq;
 }
 
+// ===== 手机端菜单抽屉 =====
+function afToggleMenu() {
+  const sb = document.getElementById('appSidebar');
+  const bd = document.getElementById('sidebarBackdrop');
+  if (!sb) return;
+  const open = !sb.classList.contains('open');
+  sb.classList.toggle('open', open);
+  if (bd) bd.classList.toggle('show', open);
+}
+function afCloseMenu() {
+  const sb = document.getElementById('appSidebar');
+  const bd = document.getElementById('sidebarBackdrop');
+  if (sb) sb.classList.remove('open');
+  if (bd) bd.classList.remove('show');
+}
+
 // ===== PAGE ROUTER =====
 let currentPage = 'allorders';
 
 function switchPage(page) {
+  afCloseMenu();
   currentPage = page;
   document.querySelectorAll('.nav-item').forEach(el => {
     el.classList.toggle('active', el.dataset.page === page);
@@ -1867,6 +1946,65 @@ function applyNonWarrantyFilter() {
   document.getElementById('nwTableBody').innerHTML = renderNonWarrantyRows(filtered);
 }
 
+// ===== 上门服务信息（保内/保外/未分类三套建单表统一字段，全部选填） =====
+// 这些字段在建单时统一放在「上门服务信息」分组，三本台账共用同一套键名，
+// 便于详情展示与搜索；老数据没有这些键时显示为空，不会被写回覆盖。
+const SITE_INFO_FIELDS = [
+  { key: 'planVisitTime', label: '计划上门时间', type: 'datetime-local' },
+  { key: 'serviceAddress', label: '上门服务地址', type: 'text', ph: '详细上门地址（可不填）' },
+  { key: 'plateNumber', label: '车牌号', type: 'text', ph: '车牌号（可不填）', full: true },
+  { key: 'vehicleModel', label: '车辆型号', type: 'text', ph: '品牌 / 车型（可不填）', full: true },
+  { key: 'contactPerson', label: '客户联系人', type: 'text', ph: '联系人姓名（可不填）' },
+  { key: 'contactPhone', label: '联系电话', type: 'tel', ph: '手机号 / 座机（可不填）' },
+  { key: 'repairSource', label: '报修来源', type: 'select', options: ['', '客户来电', '企业微信', '中台派单', '4S店转介', '客户到店', '其他'] }
+];
+
+function siteFieldsHtml(prefix, o, skipKeys) {
+  o = o || {};
+  const skip = skipKeys || [];
+  const grid = SITE_INFO_FIELDS.filter(f => skip.indexOf(f.key) < 0).map(f => {
+    let ctrl;
+    if (f.type === 'select') {
+      const cur = o[f.key] || '';
+      const opts = f.options.map(v => `<option value="${afEsc(v)}" ${cur === v ? 'selected' : ''}>${v ? afEsc(v) : '-- 请选择 --'}</option>`).join('');
+      ctrl = `<select class="form-select" id="f_${prefix}_${f.key}">${opts}</select>`;
+    } else {
+      ctrl = `<input class="form-input" type="${f.type}" id="f_${prefix}_${f.key}" value="${afEsc(o[f.key] || '')}" placeholder="${afEsc(f.ph || '')}">`;
+    }
+    return `<div class="form-group${f.full ? ' full' : ''}"><label class="form-label">${f.label}<span class="optional">选填</span></label>${ctrl}</div>`;
+  }).join('');
+  return `<div class="detail-section site-info">
+    <div class="detail-section-title">📍 上门服务信息（选填）</div>
+    <div class="form-grid">${grid}</div>
+  </div>`;
+}
+
+function readSiteFields(prefix, old) {
+  old = old || {};
+  const out = {};
+  SITE_INFO_FIELDS.forEach(f => {
+    const el = document.getElementById('f_' + prefix + '_' + f.key);
+    // 测试夹具或旧页面未渲染该字段时，保留原值，避免误清空
+    out[f.key] = el ? String(el.value || '').trim() : (old[f.key] || '');
+  });
+  return out;
+}
+
+function siteFieldsDetailHtml(o) {
+  o = o || {};
+  const filled = SITE_INFO_FIELDS.filter(f => o[f.key]);
+  if (!filled.length) return '';
+  const grid = filled.map(f => {
+    let v = o[f.key];
+    if (f.type === 'datetime-local' && v) v = String(v).replace('T', ' ');
+    return `<div class="detail-field"><div class="detail-field-label">${f.label}</div><div class="detail-field-value">${afEsc(v)}</div></div>`;
+  }).join('');
+  return `<div class="detail-section site-info">
+    <div class="detail-section-title">📍 上门服务信息</div>
+    <div class="detail-grid">${grid}</div>
+  </div>`;
+}
+
 // ===== WARRANTY FORM =====
 // 新建工单直接打开登记表单，不再经过类型选择弹窗；
 // 工单类型选「待分类」时，保存后进入未分类台账，后续在总览中人工归类。
@@ -1891,6 +2029,7 @@ function openUnclassifiedForm(id) {
         <div class="form-group"><label class="form-label">车辆信息（选填）</label><input class="form-input" id="f_u_vehicleInfo" value="${afEsc(o?.vehicleInfo || '')}" placeholder="车牌号 / VIN（可不填）"></div>
         <div class="form-group"><label class="form-label">联系人</label><input class="form-input" id="f_u_contact" value="${afEsc(o?.contact || '')}"></div>
       </div>
+      ${siteFieldsHtml('u', o)}
       <div class="form-group" style="margin-top:10px"><label class="form-label">故障 / 需求描述<span class="required">*</span></label><textarea class="form-input" id="f_u_faultDesc" rows="4" placeholder="简要描述车辆问题或业务需求">${afEsc(o?.faultDesc || '')}</textarea></div>
       <div class="form-group" style="margin-top:10px"><label class="form-label">备注</label><input class="form-input" id="f_u_note" value="${afEsc(o?.note || '')}"></div>
     </div>
@@ -1908,7 +2047,8 @@ function saveUnclassified(editId) {
     vehicleInfo: document.getElementById('f_u_vehicleInfo').value,
     contact: document.getElementById('f_u_contact').value,
     faultDesc: document.getElementById('f_u_faultDesc').value,
-    note: document.getElementById('f_u_note').value
+    note: document.getElementById('f_u_note').value,
+    ...readSiteFields('u', editId ? (APP.unclassifiedOrders || []).find(x => x.id === editId) : null)
   };
   if (!data.faultDesc) {
     alert('请填写必填项：故障 / 需求描述');
@@ -1993,6 +2133,7 @@ function openWarrantyForm(id) {
           </div>
         </div>
       </div>
+      ${siteFieldsHtml('wn', o)}
       <div class="detail-section">
         <div class="detail-section-title">👷 派单信息</div>
         <div class="form-grid">
@@ -2059,7 +2200,8 @@ function saveWarranty(editId) {
     orderCost: old.orderCost || '',
     platformNote: val('f_wn_platformNote', old.platformNote || ''),
     warehouseNote: old.warehouseNote || '',
-    oldPartNote: old.oldPartNote || ''
+    oldPartNote: old.oldPartNote || '',
+    ...readSiteFields('wn', old)
   };
   if (!editId) data.barcode = data.vehicleInfo;
 
@@ -2210,6 +2352,7 @@ function openNonWarrantyForm(id) {
           </div>
         </div>
       </div>
+      ${siteFieldsHtml('nw', o, ['plateNumber'])}
       <div class="detail-section">
         <div class="detail-section-title">👷 派单与维修</div>
         <div class="form-grid">
@@ -2386,6 +2529,7 @@ function saveNonWarranty(editId) {
     logisticsInvoice: document.getElementById('f_nw_logisticsInvoice').value,
     reviewNote: document.getElementById('f_nw_reviewNote').value,
     remark: document.getElementById('f_nw_remark').value,
+    ...readSiteFields('nw', afFindNw(editId) || {})
   };
 
   if(!data.signedCustomer || !data.faultDesc) {
@@ -2454,6 +2598,7 @@ function viewWarranty(id) {
           <div class="detail-field"><div class="detail-field-label">故障描述</div><div class="detail-field-value">${o.faultDesc||'-'}</div></div>
         </div>
       </div>
+      ${siteFieldsDetailHtml(o)}
       <div class="detail-section">
         <div class="detail-section-title">👷 工程师与进度</div>
         <div class="detail-grid">
@@ -2508,8 +2653,9 @@ function viewWarranty(id) {
         <div class="qc-version">流转模板：${afEsc(o.flowTemplateVersion || ('（历史单，尚未盖章）' + AFG.WN_FLOW.version))}${o.flowTemplateEffectiveAt ? ' · 生效日 ' + afEsc(o.flowTemplateEffectiveAt) : ''}</div>
       </div>
     </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" onclick="openWarrantyForm('${o.id}')">编辑</button>
+    <div class="modal-footer" style="flex-wrap:wrap">
+      <span style="margin-right:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center">${afActionButtons('WN', o)}</span>
+      ${AFG.isReadonly(ME.role) ? '' : `<button class="btn btn-outline" onclick="openWarrantyForm('${o.id}')">编辑</button>`}
       <button class="btn btn-outline" onclick="closeModal()">关闭</button>
     </div>
   `;
@@ -2544,6 +2690,7 @@ function viewNonWarranty(id) {
           <div class="detail-field"><div class="detail-field-label">业务需求描述</div><div class="detail-field-value">${o.faultDesc||'-'}</div></div>
         </div>
       </div>
+      ${siteFieldsDetailHtml(o)}
       <div class="detail-section">
         <div class="detail-section-title">👷 维修信息</div>
         <div class="detail-grid">
@@ -2585,8 +2732,9 @@ function viewNonWarranty(id) {
         <div class="qc-version">流转模板：${afEsc(o.flowTemplateVersion || ('（历史单，尚未盖章）' + AFG.NW_FLOW.version))}${o.flowTemplateEffectiveAt ? ' · 生效日 ' + afEsc(o.flowTemplateEffectiveAt) : ''}</div>
       </div>
     </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" onclick="openNonWarrantyForm('${o.id}')">编辑</button>
+    <div class="modal-footer" style="flex-wrap:wrap">
+      <span style="margin-right:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center">${afActionButtons('NW', o)}</span>
+      ${AFG.isReadonly(ME.role) ? '' : `<button class="btn btn-outline" onclick="openNonWarrantyForm('${o.id}')">编辑</button>`}
       <button class="btn btn-outline" onclick="closeModal()">关闭</button>
     </div>
   `;
@@ -3516,6 +3664,30 @@ async function initApp() {
       console.error('Failed to load default data:', e);
     }
   }
+
+  // 钉钉提醒里的「打开工单填写」链接：?kind=WN&id=xxx，登录后自动定位到该单详情
+  afOpenLinkedOrder();
+}
+
+// 从 URL 参数定位工单：kind ∈ WN/NW/U，id 为工单编号。找不到时给出明确提示。
+function afOpenLinkedOrder() {
+  if (typeof location === 'undefined' || !location.search) return false;
+  let params;
+  try { params = new URLSearchParams(location.search); } catch (e) { return false; }
+  const kind = String(params.get('kind') || '').toUpperCase();
+  const id = String(params.get('id') || '');
+  if (!id || ['WN', 'NW', 'U'].indexOf(kind) < 0) return false;
+  // 数据尚未同步到本机时，给操作者明确指引，而不是静默什么都不发生
+  let found = null;
+  if (kind === 'WN') found = APP.warrantyOrders.find(x => x.id === id);
+  else if (kind === 'NW') found = afFindNw(id);
+  else found = (APP.unclassifiedOrders || []).find(x => x.id === id);
+  if (!found) {
+    showUploadStatus('链接指向的工单 ' + afEsc(id) + ' 尚未同步到本机，请点顶部「☁ 立即同步」后再打开', 'error');
+    return false;
+  }
+  openOrderDetail(kind, found.id || id);
+  return true;
 }
 
 // 手动清空本机旧账并重新拉取站点台账（顶部按钮调用）

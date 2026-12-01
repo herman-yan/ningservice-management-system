@@ -11,6 +11,16 @@
 
   var RELAY_URL = 'https://nj-dispatch-relay.app.workbuddy.host/notify?sharecode=6OF6AIIPFN';
   var RELAY_KEY = 'njRelay_2026_9d4f7a1c6b8e2d50';
+  // 工单系统页面地址：钉钉消息里的「打开工单填写」链接指向这里，
+  // 带 kind/id 参数，页面登录后自动定位到该工单。可在 opts.siteUrl 覆盖以便测试。
+  var SITE_URL = 'https://herman-yan.github.io/ningservice-management-system/work-order/';
+
+  function orderUrl(kind, id, siteUrl) {
+    var base = clean(siteUrl || SITE_URL);
+    if (!base) return '';
+    var k = String(kind === 'WN' || kind === '保内' || kind === 'wn' ? 'WN' : 'NW');
+    return base + '?kind=' + k + '&id=' + encodeURIComponent(clean(id));
+  }
 
   function clean(v) {
     return String(v == null ? '' : v).trim();
@@ -32,11 +42,14 @@
     }
   }
 
-  function buildPayload(kind, order, engineer, operator, now) {
+  function buildPayload(kind, order, engineer, operator, now, opts) {
+    opts = opts || {};
     var o = order || {};
     var isWn = kind === 'WN' || kind === '保内' || kind === 'wn';
+    var id = pick(o, ['id', 'seq', 'orderNo', 'gssOrderNo']);
     return {
-      id: pick(o, ['id', 'seq', 'orderNo', 'gssOrderNo']),
+      id: id,
+      url: orderUrl(isWn ? 'WN' : 'NW', id, opts.siteUrl),
       kind: isWn ? '保内' : '保外',
       engineer: clean(engineer) || pick(o, ['engineer', 'repairEngineer']),
       customer: isWn
@@ -165,7 +178,7 @@
 
   function notify(kind, order, engineer, operator, opts) {
     opts = opts || {};
-    return postPayload(buildPayload(kind, order, engineer, operator, opts.now), opts);
+    return postPayload(buildPayload(kind, order, engineer, operator, opts.now, opts), opts);
   }
 
   // 「已接单未进行」每日清单：仍然走同一条转发通道，正文列出工单与等待天数。
@@ -192,6 +205,8 @@
 
   return {
     RELAY_URL: RELAY_URL,
+    SITE_URL: SITE_URL,
+    orderUrl: orderUrl,
     buildPayload: buildPayload,
     notify: notify,
     sendDigest: sendDigest,

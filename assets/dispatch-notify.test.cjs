@@ -85,6 +85,34 @@ const nw = {
     assert.strictEqual(typeof t, 'string');
     assert.ok(t.length > 5);
   });
+  await ok('保内 payload 带打开工单填写链接', () => {
+    const p = N.buildPayload('WN', wn, '刘珍', '赵轩');
+    assert.ok(p.url.indexOf('https://herman-yan.github.io/ningservice-management-system/work-order/') === 0);
+    assert.ok(p.url.indexOf('kind=WN') >= 0);
+    assert.ok(p.url.indexOf('id=NJ-000123') >= 0);
+  });
+  await ok('保外 payload 链接 kind=NW', () => {
+    const p = N.buildPayload('NW', nw, '罗永豪', '刘晓');
+    assert.ok(p.url.indexOf('kind=NW') >= 0);
+    assert.ok(p.url.indexOf('id=NW-000456') >= 0);
+  });
+  await ok('工单编号含特殊字符时 URL 编码', () => {
+    const p = N.buildPayload('WN', { id: 'WN-2026/甲&乙' });
+    assert.ok(p.url.indexOf(encodeURIComponent('WN-2026/甲&乙')) >= 0);
+    assert.ok(p.url.indexOf('/甲') < 0);
+  });
+  await ok('无编号时不生成无效链接', () => {
+    const p = N.buildPayload('WN', { customerName: '无编号' });
+    assert.strictEqual(p.url, N.SITE_URL + '?kind=WN&id=');
+  });
+  await ok('可用自定义站点地址覆盖（便于隔离测试）', () => {
+    const p = N.buildPayload('WN', wn, '刘珍', '赵轩', null, { siteUrl: 'http://local/work-order/' });
+    assert.strictEqual(p.url, 'http://local/work-order/?kind=WN&id=NJ-000123');
+  });
+  await ok('orderUrl 单独调用按类型生成', () => {
+    assert.strictEqual(N.orderUrl('保内', 'X-1', 'http://s/'), 'http://s/?kind=WN&id=X-1');
+    assert.strictEqual(N.orderUrl('NW', 'X-2', 'http://s/'), 'http://s/?kind=NW&id=X-2');
+  });
 
   console.log('\n== notify ==');
   await ok('成功时带上正确 URL、请求头与报文', async () => {
@@ -99,6 +127,7 @@ const nw = {
     const body = JSON.parse(f.calls[0].opts.body);
     assert.strictEqual(body.id, 'NJ-000123');
     assert.strictEqual(body.engineer, '刘珍');
+    assert.ok(body.url && body.url.indexOf('id=NJ-000123') >= 0, '报文未带填写链接');
   });
   await ok('转发服务返回失败时 ok=false', async () => {
     const f = fakeFetch(jsonResponse({ ok: false, msg: '钉钉返回：限流' }));
