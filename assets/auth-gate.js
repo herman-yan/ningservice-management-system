@@ -46,32 +46,32 @@
     'body.nj-locked > *:not(.nj-gate) { display: none !important; }',
 
     '.nj-gate { position: fixed; inset: 0; z-index: 9000; display: none; align-items: flex-start; justify-content: center;',
-      'padding: 40px 16px; overflow-y: auto; background: radial-gradient(1100px 560px at 50% -8%, #0B3E75 0%, #071A44 48%, #040E27 100%); }',
+      'padding: 40px 16px; overflow-y: auto; background: radial-gradient(1100px 560px at 50% -8%, #1B3E63 0%, #0E2A47 46%, #091B2E 100%); }',
     'body.nj-locked .nj-gate { display: flex; }',
     '.njg-card { width: 100%; max-width: 460px; background: #fff; border-radius: 18px; padding: 28px 28px 22px;',
       'box-shadow: 0 26px 64px rgba(0,0,0,.46); }',
     '.njg-mark { width: 50px; height: 50px; margin: 0 auto 14px; border-radius: 15px; display: flex; align-items: center;',
-      'justify-content: center; font-size: 23px; background: linear-gradient(135deg, #006AD6, #0B3E75); }',
+      'justify-content: center; font-size: 23px; background: linear-gradient(135deg, #1E4A7A, #0E2A47); }',
     '.njg-title { font-size: 17px; font-weight: 700; color: #1F2A3A; text-align: center; }',
     '.njg-sub { font-size: 12.5px; color: #6B7A90; text-align: center; margin: 7px 0 18px; line-height: 1.6; }',
     '.njg-label { font-size: 12px; font-weight: 600; color: #475569; margin: 0 0 7px; display: flex; align-items: center; gap: 6px; }',
     '.njg-label .njg-step { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px;',
-      'border-radius: 50%; background: #006AD6; color: #fff; font-size: 10.5px; font-weight: 700; }',
+      'border-radius: 50%; background: #2563EB; color: #fff; font-size: 10.5px; font-weight: 700; }',
     '.njg-search { width: 100%; font-size: 13.5px; padding: 9px 12px; border: 1px solid #DCE2EC; border-radius: 9px;',
       'color: #1F2A3A; background: #F8FAFD; outline: none; margin-bottom: 9px; box-sizing: border-box; }',
-    '.njg-search:focus { border-color: #006AD6; box-shadow: 0 0 0 3px rgba(0,106,214,.12); background: #fff; }',
+    '.njg-search:focus { border-color: #2563EB; box-shadow: 0 0 0 3px rgba(37,99,235,.12); background: #fff; }',
     '.njg-chips { display: flex; flex-wrap: wrap; gap: 7px; max-height: 168px; overflow-y: auto; padding: 2px; margin-bottom: 16px; }',
     '.njg-chip { font-size: 12.5px; padding: 7px 13px; border: 1px solid #CBD5E1; border-radius: 999px; cursor: pointer;',
       'color: #334155; background: #fff; transition: all .12s; user-select: none; }',
-    '.njg-chip:hover { border-color: #006AD6; color: #006AD6; background: #EAF3FF; }',
-    '.njg-chip.on { background: #006AD6; border-color: #006AD6; color: #fff; font-weight: 600; }',
+    '.njg-chip:hover { border-color: #2563EB; color: #2563EB; background: #EFF6FF; }',
+    '.njg-chip.on { background: #2563EB; border-color: #2563EB; color: #fff; font-weight: 600; }',
     '.njg-empty { font-size: 12.5px; color: #94A3B8; padding: 12px 2px; line-height: 1.6; }',
     '.njg-input { width: 100%; padding: 11px 13px; font-size: 14.5px; color: #1F2A3A; background: #F8FAFD;',
       'border: 1px solid #DCE2EC; border-radius: 10px; outline: none; letter-spacing: 1px; box-sizing: border-box; }',
-    '.njg-input:focus { border-color: #006AD6; box-shadow: 0 0 0 3px rgba(0,106,214,.13); background: #fff; }',
+    '.njg-input:focus { border-color: #2563EB; box-shadow: 0 0 0 3px rgba(37,99,235,.13); background: #fff; }',
     '.njg-name { letter-spacing: 0; margin-bottom: 9px; }',
     '.njg-btn { width: 100%; margin-top: 12px; padding: 12px; border: 0; border-radius: 11px; cursor: pointer;',
-      'background: linear-gradient(135deg, #006AD6, #0B3E75); color: #fff; font-size: 15px; font-weight: 600;',
+      'background: linear-gradient(135deg, #1E4A7A, #0E2A47); color: #fff; font-size: 15px; font-weight: 600;',
       'letter-spacing: 1px; transition: filter .15s, transform .1s; }',
     '.njg-btn:hover { filter: brightness(1.14); }',
     '.njg-btn:active { transform: translateY(1px); }',
@@ -81,7 +81,7 @@
     '.njg-ok { min-height: 17px; margin-top: 9px; font-size: 12.5px; color: #059669; text-align: center; }',
     '.njg-foot { margin-top: 16px; padding-top: 13px; border-top: 1px solid #EEF2F7; display: flex; align-items: center;',
       'justify-content: space-between; gap: 10px; flex-wrap: wrap; }',
-    '.njg-link { background: none; border: none; color: #006AD6; font-size: 12px; cursor: pointer; padding: 2px 0; }',
+    '.njg-link { background: none; border: none; color: #2563EB; font-size: 12px; cursor: pointer; padding: 2px 0; }',
     '.njg-link:hover { text-decoration: underline; }',
     '.njg-tip { font-size: 11.5px; color: #93A1B5; line-height: 1.6; }',
     '.njg-note { font-size: 11.5px; color: #64748B; background: #F8FAFC; border-left: 3px solid #CBD5E1;',
@@ -101,20 +101,20 @@
     '.njp-bar { display: flex; gap: 8px; align-items: center; padding: 12px 22px; border-bottom: 1px solid #EEF2F7; flex-wrap: wrap; background: #FBFCFE; }',
     '.njp-bar .njg-search { margin-bottom: 0; flex: 1; min-width: 150px; }',
     '.njp-add { font-size: 12.5px; padding: 8px 14px; border-radius: 9px; border: 0; cursor: pointer;',
-      'background: #006AD6; color: #fff; font-weight: 600; white-space: nowrap; }',
-    '.njp-add:hover { background: #0057B8; }',
+      'background: #2563EB; color: #fff; font-weight: 600; white-space: nowrap; }',
+    '.njp-add:hover { background: #1D4ED8; }',
     '.njp-body { padding: 14px 22px 20px; max-height: 62vh; overflow-y: auto; }',
     '.njp-row { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border: 1px solid #E8EDF3;',
       'border-radius: 11px; margin-bottom: 8px; transition: border-color .12s, background .12s; }',
     '.njp-row:hover { border-color: #BFD4F5; background: #FAFCFF; }',
-    '.njp-av { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg,#006AD6,#38BDF8);',
+    '.njp-av { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg,#2563EB,#60A5FA);',
       'color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 700; flex: 0 0 auto; }',
     '.njp-av.off { background: linear-gradient(135deg,#94A3B8,#CBD5E1); }',
     '.njp-info { flex: 1; min-width: 0; }',
     '.njp-nm { font-size: 13.5px; font-weight: 600; color: #0F172A; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }',
     '.njp-mt { font-size: 11.5px; color: #64748B; margin-top: 2px; line-height: 1.5; }',
     '.njp-tag { font-size: 10px; font-weight: 600; padding: 1.5px 7px; border-radius: 999px; }',
-    '.njp-tag.admin { background: #DBEAFE; color: #0057B8; }',
+    '.njp-tag.admin { background: #DBEAFE; color: #1D4ED8; }',
     '.njp-tag.off { background: #FEE2E2; color: #B91C1C; }',
     '.njp-tag.nopwd { background: #FEF3C7; color: #92400E; }',
     '.njp-tag.ro { background: #F1F5F9; color: #475569; }',
@@ -123,8 +123,8 @@
     '.njp-mini { font-size: 11.5px; padding: 6px 11px; border-radius: 8px; border: 1px solid #CBD5E1; background: #fff;',
       'color: #334155; cursor: pointer; white-space: nowrap; }',
     '.njp-mini:hover { background: #F1F5F9; border-color: #94A3B8; }',
-    '.njp-mini.p { background: #006AD6; border-color: #006AD6; color: #fff; font-weight: 600; }',
-    '.njp-mini.p:hover { background: #0057B8; }',
+    '.njp-mini.p { background: #2563EB; border-color: #2563EB; color: #fff; font-weight: 600; }',
+    '.njp-mini.p:hover { background: #1D4ED8; }',
     '.njp-mini.d { color: #B91C1C; border-color: #FCA5A5; }',
     '.njp-mini.d:hover { background: #FEF2F2; }',
     '.njp-sec { margin-bottom: 17px; }',
@@ -134,7 +134,7 @@
     '@media (max-width: 620px) { .njp-pages { grid-template-columns: 1fr; } }',
     '.njp-pg { display: flex; align-items: flex-start; gap: 9px; border: 1px solid #DCE2EC; border-radius: 9px; padding: 9px 11px; cursor: pointer; background: #fff; }',
     '.njp-pg:hover { border-color: #93B4E8; background: #FAFCFF; }',
-    '.njp-pg.on { border-color: #006AD6; background: #EAF3FF; }',
+    '.njp-pg.on { border-color: #2563EB; background: #EFF6FF; }',
     '.njp-pg.dis { opacity: .55; cursor: default; }',
     '.njp-pg input { margin: 2px 0 0; flex: 0 0 auto; }',
     '.njp-pg .pt { font-size: 12.5px; font-weight: 600; color: #0F172A; display: block; }',
@@ -143,7 +143,7 @@
     '@media (max-width: 620px) { .njp-scopes { grid-template-columns: 1fr; } }',
     '.njp-sc { border: 1px solid #DCE2EC; border-radius: 9px; padding: 9px 11px; cursor: pointer; background: #fff; }',
     '.njp-sc:hover { border-color: #93B4E8; background: #FAFCFF; }',
-    '.njp-sc.on { border-color: #006AD6; background: #EAF3FF; }',
+    '.njp-sc.on { border-color: #2563EB; background: #EFF6FF; }',
     '.njp-sc .st { font-size: 12.5px; font-weight: 600; color: #0F172A; }',
     '.njp-sc .sd { font-size: 11px; color: #64748B; line-height: 1.5; margin-top: 3px; }',
     '.njp-field { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }',
@@ -153,8 +153,8 @@
     '.njp-acts { display: flex; gap: 8px; }',
     '.njp-btn { font-size: 13px; padding: 8px 17px; border-radius: 9px; border: 1px solid #CBD5E1; background: #fff; color: #334155; cursor: pointer; }',
     '.njp-btn:hover { background: #F1F5F9; }',
-    '.njp-btn-p { background: #006AD6; border-color: #006AD6; color: #fff; font-weight: 600; }',
-    '.njp-btn-p:hover { background: #0057B8; }',
+    '.njp-btn-p { background: #2563EB; border-color: #2563EB; color: #fff; font-weight: 600; }',
+    '.njp-btn-p:hover { background: #1D4ED8; }',
     '.njp-sw { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: #334155; cursor: pointer; user-select: none; }',
     '.njp-sw input { cursor: pointer; }',
     '.njp-warn { font-size: 11.5px; color: #B45309; background: #FFFBEB; border-left: 3px solid #FCD34D;',
@@ -236,7 +236,9 @@
   // typed 为手输姓名；picked 为点选姓名。二者互斥，后操作者生效。
   function nameFieldHtml(id, typed, picked, q, chipsFn, typeFn) {
     var val = typed || picked || '';
-    return '<input class="njg-input njg-name" id="' + id + '" placeholder="输入你的姓名（也可点选下方名单）"' +
+    return '<input class="njg-input njg-name" id="' + id + '" type="text" inputmode="text" lang="zh-CN"' +
+      ' autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"' +
+      ' placeholder="输入你的姓名（也可点选下方名单）"' +
       ' value="' + esc(val) + '" oninput="NJ_GATE.' + typeFn + '(this.value)"' +
       ' onkeydown="if(event.key===\'Enter\'){event.preventDefault();NJ_GATE.focusPwd();}">' +
       '<div class="njg-chips">' + chipsFn + '</div>';
@@ -277,7 +279,9 @@
   function rescueHtml() {
     return '<div class="njg-note" style="margin-top:16px">' +
       '<b>应急重置</b>：忘记口令时，可凭站点口令把某个账号重置为管理员。<br>' +
-      '<input class="njg-input" id="njgResName" placeholder="你的姓名" value="' + esc(rescue.name) + '" style="margin-top:9px">' +
+      '<input class="njg-input" id="njgResName" type="text" inputmode="text" lang="zh-CN"' +
+        ' autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"' +
+        ' placeholder="你的姓名" value="' + esc(rescue.name) + '" style="margin-top:9px">' +
       '<input class="njg-input" id="njgResSite" type="password" placeholder="站点口令" style="margin-top:7px">' +
       '<input class="njg-input" id="njgResPwd" type="password" placeholder="设置新的登录口令" style="margin-top:7px"' +
         ' onkeydown="if(event.key===\'Enter\'){NJ_GATE.doRescue();}">' +
@@ -601,7 +605,9 @@
               return '<span class="njg-chip' + (n === d.name ? ' on' : '') + '" onclick="NJ_GATE.aPick(\'' + jsArg(n) + '\')">' + esc(n) + '</span>';
             }).join('') + '</div>'
           : '<div class="njg-tip" style="margin-bottom:9px">台账名单里的人都已建账号，可直接手动输入新同事姓名。</div>') +
-        '<input class="njg-input" id="njpAddName" placeholder="或手动输入姓名" value="' + esc(d.name) + '">' +
+        '<input class="njg-input" id="njpAddName" type="text" inputmode="text" lang="zh-CN"' +
+        ' autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"' +
+        ' placeholder="或手动输入姓名" value="' + esc(d.name) + '">' +
       '</div>' +
       '<div class="njp-sec">' +
         '<div class="njp-sec-h">岗位<span class="njg-tip">决定默认可见页面与数据口径</span></div>' +

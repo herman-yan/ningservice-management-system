@@ -76,6 +76,10 @@ tbody tr { cursor: pointer; }
 /* Status pills */
 .status-pill { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }
 .status-legacy { margin-left: 4px; font-size: 11px; color: #b26a00; cursor: help; }
+/* 状态列可直接编辑：视觉上仍像徽标，点击即可改；手机端保证足够触控面积 */
+.status-edit { display: inline-flex; align-items: center; }
+.status-select { appearance: none; -webkit-appearance: none; max-width: 168px; border: 1px dashed #93c5fd; border-radius: 12px; background: #eff6ff; color: #1d4ed8; font-size: 12px; font-weight: 600; padding: 3px 22px 3px 10px; min-height: 28px; cursor: pointer; }
+.status-select:hover, .status-select:focus { border-color: #2563eb; background: #dbeafe; outline: none; }
 .status-待派工 { background: #f1f5f9; color: #64748b; }
 .status-已接单 { background: #f1f5f9; color: #64748b; }
 .status-待客户确认 { background: #fef3c7; color: #92400e; }
@@ -674,15 +678,96 @@ function afMergeInto(existing, incoming, keyFn) {
   return AFG.mergeImport(existing, incoming, keyFn, fields);
 }
 
+// 在修细分状态：工程师/中台可直接改，主状态仍保持「在修」不变，便于统计口径统一
+const REPAIR_SUBSTATES = ['真的在修', '等配件', '等客户反馈'];
+
+// 状态展示文案：在修时把细分状态并到同一个徽标里，列表/详情口径一致
+function afStatusText(kind, o) {
+  const norm = AFG.normalizeStatus(kind, o && o.status);
+  if (norm === '在修' && o && o.repairSubStatus) return '在修 · ' + o.repairSubStatus;
+  return norm;
+}
+
+function afStatusLegacyTag(kind, o) {
+  const norm = AFG.normalizeStatus(kind, o && o.status);
+  const legacy = o && (o.statusRaw || (norm !== o.status ? o.status : ''));
+  return legacy
+    ? `<span class="status-legacy" title="原状态「${afEsc(legacy)}」，已按流转模板 ${afEsc(AFG.flowOf(kind).version)} 归一">原「${afEsc(legacy)}」</span>`
+    : '';
+}
+
 // 状态徽标：显式暴露「由旧口径归一而来」与「模板认不出的脏状态」，避免台账被误读；状态值一律转义后入 DOM
 function afStatusPill(kind, o) {
   // 展示统一按当前口径（旧「已结算」显示为「已报单」），原值留痕不丢
   const norm = AFG.normalizeStatus(kind, o.status);
-  const s = afEsc(norm);
-  if (!AFG.isKnownStatus(kind, norm)) return `<span class="status-pill">${afEsc(o.status)} · 状态待确认</span>`;
-  const legacy = o.statusRaw || (norm !== o.status ? o.status : '');
-  const tag = legacy ? `<span class="status-legacy" title="原状态「${afEsc(legacy)}」，已按流转模板 ${afEsc(AFG.flowOf(kind).version)} 归一">原「${afEsc(legacy)}」</span>` : '';
-  return `<span class="status-pill status-${s}">${s}</span>${tag}`;
+  const label = afEsc(afStatusText(kind, o));
+  if (!AFG.isKnownStatus(kind, norm)) return `<span class="status-pill">${afEsc(o.status)} · 状态待确认</span>${afStatusLegacyTag(kind, o)}`;
+  return `<span class="status-pill status-${afEsc(norm)}">${label}</span>${afStatusLegacyTag(kind, o)}`;
+}
+
+// 谁能改状态列：中台（调度）/管理员全量；技师只能改自己参与（主修/协同）的工单
+function afCanEditStatus(kind, o) {
+  if (!o || AFG.isReadonly(ME.role)) return false;
+  if (ME.role === 'ADMIN' || ME.role === 'DISPATCHER') return true;
+  if (ME.role === 'TECHNICIAN') {
+    return [o.engineer, o.repairEngineer].concat(o.coEngineers || [])
+      .some(n => AFG.samePerson(n, ME.name));
+  }
+  return false;
+}
+
+function afStatusCell(kind, o) {
+  if (!afCanEditStatus(kind, o)) return afStatusPill(kind, o);
+  const norm = AFG.normalizeStatus(kind, o.status);
+  const current = (norm === '在修' && o.repairSubStatus)
+    ? 'sub:' + o.repairSubStatus
+    : 'status:' + norm;
+  const opts = ((AFG.flowOf(kind) || {}).states || []).map(s =>
+    `<option value="status:${afEsc(s)}"${current === 'status:' + s ? ' selected' : ''}>${afEsc(s)}</option>`
+  ).join('');
+  const subs = REPAIR_SUBSTATES.map(s =>
+    `<option value="sub:${afEsc(s)}"${current === 'sub:' + s ? ' selected' : ''}>在修 · ${afEsc(s)}</option>`
+  ).join('');
+  return `<span class="status-edit" onclick="event.stopPropagation()">
+    <select class="status-select" title="点击修改状态" aria-label="修改工单状态" onchange="afSetStatusFromCell('${kind}','${afEsc(o.id || o.seq || '')}',this.value)">
+      <optgroup label="主状态">${opts}</optgroup>
+      <optgroup label="在修细分">${subs}</optgroup>
+    </select>
+  </span>${afStatusLegacyTag(kind, o)}`;
+}
+
+// 状态列直接编辑：只改状态/细分状态并留审计痕迹，不走按钮流转，也不清掉其它维修事实
+function afSetStatusFromCell(kind, id, value) {
+  const o = kind === 'WN'
+    ? APP.warrantyOrders.find(x => x.id === id || String(x.seq) === String(id))
+    : afFindNw(id);
+  if (!o) { showUploadStatus('找不到该工单，状态未修改', 'error'); return; }
+  if (!afCanEditStatus(kind, o)) {
+    showUploadStatus('当前岗位无权修改该工单状态', 'error');
+    renderPage();
+    return;
+  }
+  const raw = String(value || '');
+  let status = '', sub = '';
+  if (raw.indexOf('sub:') === 0) { sub = raw.slice(4); status = '在修'; }
+  else if (raw.indexOf('status:') === 0) { status = raw.slice(7); }
+  else { status = raw; }
+  if (!AFG.isKnownStatus(kind, status) || (sub && REPAIR_SUBSTATES.indexOf(sub) < 0)) {
+    showUploadStatus('所选择的状态不在当前流转模板内，未修改', 'error');
+    renderPage();
+    return;
+  }
+  const from = afStatusText(kind, o);
+  o.status = status;
+  if (status === '在修') o.repairSubStatus = sub || o.repairSubStatus || REPAIR_SUBSTATES[0];
+  else delete o.repairSubStatus;
+  delete o.statusRaw;
+  o.statusEditedAt = new Date().toISOString();
+  o.statusEditor = ME.name;
+  AFG.appendAudit(o, { action: 'status_edit', from: from, to: afStatusText(kind, o), actor: ME, note: '状态列手动调整' });
+  saveData(APP);
+  showUploadStatus('状态已更新为「' + afStatusText(kind, o) + '」', 'success');
+  renderPage();
 }
 
 // 派单成功后推送钉钉提醒。提醒失败不阻断工单流转，结果回写状态栏，并提供手动重试。
@@ -1586,7 +1671,7 @@ function renderAllRows(list) {
   if (!list.length) return '<tr><td colspan="10" style="text-align:center;color:var(--text-secondary);padding:40px">暂无匹配工单</td></tr>';
   return list.map(x => {
     const o = x.o;
-    const status = x.kind === 'U' ? (o.status || '待归类') : afStatusPill(x.kind, o);
+    const status = x.kind === 'U' ? (o.status || '待归类') : afStatusCell(x.kind, o);
     const actions = x.kind === 'U'
       ? `${AFG.isReadonly(ME.role) ? '' : `<button class="btn btn-sm btn-outline" onclick="openUnclassifiedForm('${afEsc(o.id)}')">编辑</button>`}
          <button class="btn btn-sm btn-outline" onclick="classifyUnclassified('${afEsc(o.id)}','WN')">归类保内</button>
@@ -1814,7 +1899,7 @@ function renderWarrantyRows(orders) {
       <td>${(o.faultDesc||'-').substring(0,20)}</td>
       <td><span class="badge badge-blue">${o.repairType||'-'}</span></td>
       <td>${o.orderType||'-'}</td>
-      <td>${afStatusPill('WN', o)}</td>
+      <td>${afStatusCell('WN', o)}</td>
       <td>${o.engineer||'-'}</td>
       <td>${o.reporter||'-'}</td>
       <td class="action-group" onclick="event.stopPropagation()">
@@ -1906,7 +1991,7 @@ function renderNonWarrantyRows(orders) {
       <td>${o.plateNumber||'-'}</td>
       <td><span class="badge ${o.productType==='乘用'?'badge-blue':'badge-green'}">${o.productType||'-'}</span></td>
       <td>${o.projectType||'-'}</td>
-      <td>${afStatusPill('NW', o)}</td>
+      <td>${afStatusCell('NW', o)}</td>
       <td>${o.repairEngineer||'-'}</td>
       <td>¥${parseFloat(o.quoteTotal||0).toLocaleString()}</td>
       <td>¥${parseFloat(o.receivedAmount||0).toLocaleString()}</td>

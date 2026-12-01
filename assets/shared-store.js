@@ -37,6 +37,13 @@
   }
 
   // 打包本机当前全部共享数据。调用方可传入额外的时间戳（给变更过的记录打点）。
+  // 账号库本机形状是 {version, accounts:[...]}，公共副本/老测试里也可能是裸数组；两种都认。
+  function accountsArray(raw) {
+    if (Array.isArray(raw)) return raw;
+    if (raw && Array.isArray(raw.accounts)) return raw.accounts;
+    return [];
+  }
+
   function packLocal(storage, opts) {
     opts = opts || {};
     var stamp = opts.now || nowIso();
@@ -68,7 +75,7 @@
         reporters: Array.isArray(orders.reporters) ? orders.reporters.slice() : [],
         idCounters: (orders.idCounters && typeof orders.idCounters === 'object') ? orders.idCounters : {}
       },
-      nj_accounts: readJson(storage, STORAGE.accounts, []) || [],
+      nj_accounts: accountsArray(readJson(storage, STORAGE.accounts, [])),
       af_namebook: readJson(storage, STORAGE.namebook, { extra: [], hidden: [] }) || { extra: [], hidden: [] }
     };
     return { data: data, stamp: stamp };
@@ -126,14 +133,6 @@
     var out = { orders: false, accounts: false, namebook: false };
     // 服务端某类为空而本机已有数据时，不覆盖本机：避免新设备预置的管理员账号
     // 被服务端的空账号库抹掉（全新站点初次同步的常见情形）。
-    function localListCount(key, arrKey) {
-      var raw = readJson(storage, key, null);
-      if (!raw) return 0;
-      var arr = arrKey ? raw[arrKey] : raw;
-      return Array.isArray(arr) ? arr.length : 0;
-    }
-    function serverListCount(arr) { return Array.isArray(arr) ? arr.length : 0; }
-
     if (d.station_mgmt_data && typeof d.station_mgmt_data === 'object') {
       var serverOrders = (d.station_mgmt_data.warrantyOrders || []).length +
         (d.station_mgmt_data.nonWarrantyOrders || []).length +
@@ -147,11 +146,14 @@
         try { storage.setItem(STORAGE.orders, JSON.stringify(d.station_mgmt_data)); out.orders = true; } catch (e) {}
       }
     }
-    if (Array.isArray(d.nj_accounts)) {
-      var localAccounts = localListCount(STORAGE.accounts, null);
-      if (serverListCount(d.nj_accounts) > 0 || localAccounts === 0) {
-        try { storage.setItem(STORAGE.accounts, JSON.stringify(d.nj_accounts)); out.accounts = true; } catch (e) {}
-      }
+    var serverAccounts = accountsArray(d.nj_accounts);
+    var rawAccounts = readJson(storage, STORAGE.accounts, null);
+    var localAccounts = accountsArray(rawAccounts).length;
+    // 服务端有账号，或本机确实为空时才覆盖；写回时保持 auth-core 期望的 {version, accounts} 形状，
+    // 避免把数组直接写进去导致账号库被 load() 判为无效。
+    if (serverAccounts.length > 0 || localAccounts === 0) {
+      var accountDb = { version: (rawAccounts && rawAccounts.version) || 1, accounts: serverAccounts };
+      try { storage.setItem(STORAGE.accounts, JSON.stringify(accountDb)); out.accounts = true; } catch (e) {}
     }
     if (d.af_namebook && typeof d.af_namebook === 'object') {
       try { storage.setItem(STORAGE.namebook, JSON.stringify(d.af_namebook)); out.namebook = true; } catch (e) {}

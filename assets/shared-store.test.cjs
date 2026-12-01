@@ -45,6 +45,21 @@ ok('packLocal 汇总工单/账号/名单三类数据', () => {
   assert.strictEqual(p.stamp, NOW);
 });
 
+ok('packLocal 兼容 auth-core 真实账号库形状', () => {
+  const st = mkStore({ nj_accounts: JSON.stringify({ version: 1, accounts: [{ name: '赵轩', role: 'ADMIN' }] }) });
+  const p = S.packLocal(st);
+  assert.strictEqual(p.data.nj_accounts[0].name, '赵轩');
+  assert.strictEqual(Array.isArray(p.data.nj_accounts), true);
+});
+
+ok('applyToLocal 保留真实账号库形状，不被同步清空', () => {
+  const st = mkStore({ nj_accounts: JSON.stringify({ version: 1, accounts: [{ name: '赵轩', role: 'ADMIN' }] }) });
+  S.applyToLocal(st, { nj_accounts: [] });
+  const db = JSON.parse(st.getItem('nj_accounts'));
+  assert.strictEqual(db.accounts[0].name, '赵轩');
+  assert.strictEqual(db.version, 1);
+});
+
 ok('packLocal 给指定变更工单打同步时间戳', () => {
   const st = mkStore({
     station_mgmt_data: { warrantyOrders: [{ id: 'WN-1', status: '在修' }, { id: 'WN-2', status: '已竣工' }], nonWarrantyOrders: [], unclassifiedOrders: [] }
@@ -76,7 +91,7 @@ ok('applyToLocal 把公共数据写回本机三类键', () => {
   });
   assert.deepStrictEqual(r, { orders: true, accounts: true, namebook: true });
   assert.strictEqual(JSON.parse(st.getItem('station_mgmt_data')).warrantyOrders[0].id, 'WN-9');
-  assert.strictEqual(JSON.parse(st.getItem('nj_accounts'))[0].name, '刘晓');
+  assert.strictEqual(JSON.parse(st.getItem('nj_accounts')).accounts[0].name, '刘晓');
   assert.strictEqual(JSON.parse(st.getItem('af_namebook')).extra[0], '李四');
 });
 
@@ -89,15 +104,15 @@ ok('applyToLocal 兼容带 data 包装的响应', () => {
 });
 
 ok('applyToLocal 服务端账号为空时不覆盖本机预置管理员', () => {
-  const st = mkStore({ nj_accounts: [{ name: '赵轩', role: 'ADMIN' }] });
+  const st = mkStore({ nj_accounts: JSON.stringify({ version: 1, accounts: [{ name: '赵轩', role: 'ADMIN' }] }) });
   S.applyToLocal(st, { station_mgmt_data: { warrantyOrders: [] }, nj_accounts: [] });
-  assert.strictEqual(JSON.parse(st.getItem('nj_accounts'))[0].name, '赵轩');
+  assert.strictEqual(JSON.parse(st.getItem('nj_accounts')).accounts[0].name, '赵轩');
 });
 
 ok('applyToLocal 服务端账号非空时正常覆盖本机', () => {
-  const st = mkStore({ nj_accounts: [{ name: '赵轩' }] });
+  const st = mkStore({ nj_accounts: JSON.stringify({ version: 1, accounts: [{ name: '赵轩' }] }) });
   S.applyToLocal(st, { nj_accounts: [{ name: '刘晓' }] });
-  assert.strictEqual(JSON.parse(st.getItem('nj_accounts'))[0].name, '刘晓');
+  assert.strictEqual(JSON.parse(st.getItem('nj_accounts')).accounts[0].name, '刘晓');
 });
 
 ok('applyToLocal 不触碰会话身份键', () => {
