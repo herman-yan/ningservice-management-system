@@ -191,33 +191,21 @@ tbody tr { cursor: pointer; }
 /* Actions in table */
 .action-group { display: flex; gap: 4px; }
 
-/* Responsive — 手机优先：菜单收为抽屉，正文占满宽度；表格横向滑动 */
+/* Responsive — 恢复原有左侧固定控制栏；手机端仅压缩栏宽，表格横向滑动 */
 @media (max-width: 768px) {
-  :root { --sidebar-w: 0px; }
+  :root { --sidebar-w: 180px; }
   .sidebar {
-    width: 240px; max-width: 82vw; font-size: 13px; z-index: 300;
-    box-shadow: 3px 0 18px rgba(0,0,0,.25);
-    transform: translateX(-100%); transition: transform .2s ease;
+    width: 180px; font-size: 12px; z-index: 100;
+    transform: none; transition: none; box-shadow: none;
   }
-  .sidebar.open { transform: translateX(0); }
-  .sidebar-brand { font-size: 14px; padding: 12px 14px; }
-  .sidebar-brand small { display: block; font-size: 10px; }
-  .nav-item { padding: 11px 16px; font-size: 13px; }
-  .nav-item .icon { font-size: 15px; }
-  .nav-section { font-size: 10px; padding: 8px 16px 3px; }
-  .nav-badge { font-size: 10px; padding: 1px 6px; }
-  .main { margin-left: 0; padding: 12px; }
-  .menu-toggle {
-    position: fixed; left: 10px; bottom: 16px; z-index: 350; display: flex;
-    align-items: center; justify-content: center; width: 48px; height: 48px;
-    border: none; border-radius: 50%; background: var(--primary); color: #fff;
-    font-size: 20px; box-shadow: 0 4px 16px rgba(37,99,235,.4); cursor: pointer;
-  }
-  .sidebar-backdrop {
-    display: none; position: fixed; inset: 0; background: rgba(15,23,42,.45);
-    z-index: 290;
-  }
-  .sidebar-backdrop.show { display: block; }
+  .sidebar-brand { font-size: 13px; padding: 8px 10px; }
+  .sidebar-brand small { font-size: 9px; }
+  .nav-item { padding: 6px 8px; font-size: 11px; }
+  .nav-item .icon { width: 18px; margin-right: 6px; font-size: 13px; }
+  .nav-section { font-size: 9px; padding: 5px 8px 2px; }
+  .nav-badge { font-size: 9px; padding: 1px 4px; }
+  .main { margin-left: 180px; padding: 10px; }
+  .menu-toggle, .sidebar-backdrop { display: none !important; }
   .form-grid { grid-template-columns: 1fr; gap: 12px; }
   .detail-grid { grid-template-columns: 1fr !important; gap: 10px; }
   .qc-gates { grid-template-columns: 1fr; }
@@ -594,6 +582,11 @@ function afSwitchIdentity(name, role) {
 
 // 生效权限：优先取账号的个人微调，其次回落岗位默认（无账号体系时退回 AFG）
 function afCanEnter(page) {
+  // 管理员始终看到完整左侧导航，避免账号里残留/误配的页面微调把菜单项藏掉
+  try {
+    if (ME && ME.role === 'ADMIN') return true;
+    if (typeof AUTH !== 'undefined' && ME.name && AUTH.isAdmin && AUTH.isAdmin(ME.name)) return true;
+  } catch (e) {}
   try {
     if (typeof AUTH !== 'undefined' && ME.name) return AUTH.canEnter(ME.name, page);
   } catch (e) {}

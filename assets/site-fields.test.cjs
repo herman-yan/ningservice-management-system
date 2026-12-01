@@ -1,5 +1,7 @@
 // 上门服务信息字段 + 钉钉填写链接落地页单测：node assets/site-fields.test.cjs
 const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
 const { loadPage } = require('./page-harness.cjs');
 
 let pass = 0, fail = 0;
@@ -25,11 +27,11 @@ const seed = {
   af_identity: { name: '赵轩', role: 'ADMIN', at: '' }
 };
 const HANDLES = {
-  read: ['APP', 'ME'],
+  read: ['APP', 'ME'], write: ['ME'],
   fns: ['siteFieldsHtml', 'readSiteFields', 'siteFieldsDetailHtml', 'SITE_INFO_FIELDS',
     'openWarrantyForm', 'saveWarranty', 'openNonWarrantyForm', 'saveNonWarranty',
     'openUnclassifiedForm', 'saveUnclassified', 'viewWarranty', 'viewNonWarranty',
-    'afOpenLinkedOrder', 'afToggleMenu', 'afCloseMenu']
+    'afOpenLinkedOrder', 'afToggleMenu', 'afCloseMenu', 'afCanEnter']
 };
 
 const { els, T, runError, get, ctx } = loadPage('work-order/index.html', Object.assign({ storage: seed }, HANDLES));
@@ -151,6 +153,30 @@ ok('手机菜单开合切换 class 与遮罩', () => {
   T.afCloseMenu();
   assert.ok(!els.get('appSidebar').classList.contains('open'));
   assert.ok(!els.get('sidebarBackdrop').classList.contains('show'));
+});
+
+ok('恢复原有左侧固定控制栏（窄屏不再抽屉化）', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'work-order', 'index.html'), 'utf8');
+  const a = html.indexOf('@media (max-width: 768px)');
+  const b = html.indexOf('@media (min-width: 769px)');
+  assert.ok(a >= 0 && b > a);
+  const block = html.slice(a, b);
+  assert.ok(block.includes('--sidebar-w: 180px'));
+  assert.ok(block.includes('width: 180px'));
+  assert.ok(block.includes('.main { margin-left: 180px'));
+  assert.ok(block.includes('.menu-toggle, .sidebar-backdrop { display: none !important; }'));
+  assert.ok(!block.includes('translateX(-100%)'), '不应再使用抽屉位移动画');
+});
+
+ok('管理员左侧导航始终完整显示', () => {
+  T.ME = { name: '赵轩', role: 'ADMIN' };
+  ['dashboard', 'report', 'allorders', 'warehouse', 'engineers', 'export', undefined].forEach(p => {
+    assert.strictEqual(T.afCanEnter(p), true, '管理员应可见 ' + p);
+  });
+  T.ME = { name: '测试技师', role: 'TECHNICIAN' };
+  assert.strictEqual(T.afCanEnter('allorders'), true);
+  assert.strictEqual(T.afCanEnter('report'), false);
+  T.ME = { name: '赵轩', role: 'ADMIN' };
 });
 
 console.log('\n----------------------------------------');
