@@ -195,12 +195,16 @@
   };
 
   var NW_FLOW = {
-    version: 'CETT-NW-FLOW-v3', effectiveAt: '2026-11-19',
+    version: 'CETT-NW-FLOW-v3.1', effectiveAt: '2026-12-01',
     states: ['待客户确认', '报价确认', '在修', '待质检终检', '驳回待重检', '维修完成', '已关单', '已终止'],
     terminal: ['已关单', '已终止'],
     entry: '待客户确认',
     transitions: {
-      '待客户确认': [{ action: 'quote_confirm', label: '客户确认报价', to: '报价确认', roles: ['REPORTER', 'DISPATCHER', 'ADMIN'] }],
+      '待客户确认': [
+        { action: 'quote_confirm', label: '客户确认报价', to: '报价确认', roles: ['REPORTER', 'DISPATCHER', 'ADMIN'] },
+        // 待分类转保外：确认无需报价时，中台可直接指定工程师并派工维修，跳过报价环节
+        { action: 'skip_quote', label: '跳过报价直接派工', to: '在修', roles: ['DISPATCHER', 'ADMIN'], requiresEngineer: true }
+      ],
       '报价确认': [{ action: 'start', label: '开工', to: '在修', roles: ['TECHNICIAN', 'DISPATCHER', 'ADMIN'] }],
       '在修': [{ action: 'self_check', label: '申报竣工(技师自检)', to: '待质检终检', roles: ['TECHNICIAN', 'ADMIN'], stage: 'SELF' }],
       '驳回待重检': [{ action: 'self_check', label: '重新申报竣工', to: '待质检终检', roles: ['TECHNICIAN', 'ADMIN'], stage: 'SELF' }],
@@ -306,7 +310,7 @@
     }
     var from = normalizeStatus(order._flowKind || 'WN', order.status);
     if (t.requiresReason && !(payload && payload.reason)) return { ok: false, error: '该操作必须填写原因' };
-    if (t.action === 'dispatch' && !(payload && payload.engineer)) return { ok: false, error: '派单必须指定责任工程师' };
+    if ((t.requiresEngineer || t.action === 'dispatch') && !(payload && payload.engineer)) return { ok: false, error: '派单必须指定责任工程师' };
 
     var rid = payload && payload.requestId;
     if (rid && Array.isArray(order.audit) && order.audit.some(function (a) { return a.requestId === rid; })) {

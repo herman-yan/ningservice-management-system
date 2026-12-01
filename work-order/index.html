@@ -735,6 +735,11 @@ function afCanEditStatus(kind, o) {
   return false;
 }
 
+// 免报价派工属于派工权限：调度/管理员可用，技师、只读岗位不可见。
+function afCanSkipQuote() {
+  return !AFG.isReadonly(ME.role) && ['DISPATCHER', 'ADMIN'].indexOf(ME.role) >= 0;
+}
+
 // 状态列只读：按当前实际情况展示主状态（在修时并上等待状态），不再提供下拉直接改状态
 function afStatusCell(kind, o) { return afStatusPill(kind, o); }
 
@@ -954,6 +959,9 @@ function afCommit(kind, id, action, payload) {
   const t = afTransitionOf(kind, o.status, action);
   if (!t) return showUploadStatus('当前状态「' + o.status + '」没有该操作，请刷新后以台账当前状态为准', 'error');
   payload = Object.assign({ requestId: AFG.newRequestId() }, payload || {});
+  if (action === 'skip_quote') {
+    payload.note = '跳过报价直接派工给 ' + payload.engineer + (payload.note ? '；' + payload.note : '');
+  }
   o._flowKind = kind;
   const res = AFG.applyTransition(o, t, ME, payload);
   delete o._flowKind;
@@ -961,6 +969,13 @@ function afCommit(kind, id, action, payload) {
   const flow = kind === 'WN' ? AFG.WN_FLOW : AFG.NW_FLOW;
   if (!o.flowTemplateVersion) { o.flowTemplateVersion = flow.version; o.flowTemplateEffectiveAt = flow.effectiveAt; }
   if (action === 'dispatch') o.engineer = payload.engineer;
+  if (action === 'skip_quote') {
+    // 保外免报价派工：直接指定维修工程师并进入在修，报价字段保持空白但留痕说明跳过
+    o.repairEngineer = payload.engineer;
+    o.startDate = todayStr();
+    o.quoteSkipped = true;
+    o.quoteSkippedAt = todayStr();
+  }
   if (action === 'start') o.startDate = todayStr();
   if (action === 'close') o.dealDate = o.dealDate || todayStr();
   if (action === 'clear') o.clearedDate = todayStr();
@@ -968,8 +983,10 @@ function afCommit(kind, id, action, payload) {
   saveData(APP);
   closeModal();
   renderPage();
-  const flowMsg = '已流转至「' + o.status + '」，操作已留痕';
-  if (action === 'dispatch') {
+  const flowMsg = action === 'skip_quote'
+    ? '已跳过报价并派工给 ' + payload.engineer + '，当前「在修」，操作已留痕'
+    : '已流转至「' + o.status + '」，操作已留痕';
+  if (action === 'dispatch' || action === 'skip_quote') {
     showUploadStatus(flowMsg + '，正在推送钉钉提醒…', 'info');
     pushDispatchNotice(kind, o, payload.engineer, flowMsg);
   } else {
@@ -984,6 +1001,7 @@ function afOpenAction(kind, id, action) {
   const t = afTransitionOf(kind, o.status, action);
   if (!t) return showUploadStatus('当前状态不允许该操作', 'error');
   if (action === 'dispatch') return dispatchWarranty(id);
+  if (action === 'skip_quote') return openSkipQuoteModal(kind, id);
   if (action === 'settle') return settleWarranty(id);
   if (t.stage === 'SELF') return afOpenQcModal(kind, id);
 
@@ -1613,6 +1631,17 @@ function afCategoryBadge(cat) {
   return `<span style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600;${style}">${afEsc(cat)}</span>`;
 }
 
+// 总览「分类」列改成业务可读的「维修类型 - 工单类型」，例如「乘用车 - EU5检测」。
+// 保内/保外/未分类仍保留在筛选条与底层台账里，只在展示层换口径。
+function afTypeCell(kind, o, cat) {
+  o = o || {};
+  const repair = o.repairType || (o.productType ? (o.productType === '乘用' ? '乘用车' : '商用车') : '');
+  const order = o.orderType || o.projectType || (kind === 'U' ? '待分类' : '');
+  const label = (repair || '待补充') + ' - ' + (order || '待补充');
+  const title = cat ? ` title="台账分类：${afEsc(cat)}"` : '';
+  return `<span${title} style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600;background:#f1f5f9;color:#334155;white-space:nowrap">${afEsc(label)}</span>`;
+}
+
 // 等待天数优先取派单留痕时间，其次取登记日期
 function afWaitDays(o) {
   const audit = Array.isArray(o.audit) ? o.audit : [];
@@ -1705,11 +1734,12 @@ function renderAllRows(list) {
     const actions = x.kind === 'U'
       ? `${AFG.isReadonly(ME.role) ? '' : `<button class="btn btn-sm btn-outline" onclick="openUnclassifiedForm('${afEsc(o.id)}')">编辑</button>`}
          <button class="btn btn-sm btn-outline" onclick="classifyUnclassified('${afEsc(o.id)}','WN')">归类保内</button>
-         <button class="btn btn-sm btn-outline" onclick="classifyUnclassified('${afEsc(o.id)}','NW')">归类保外</button>`
+         <button class="btn btn-sm btn-outline" onclick="classifyUnclassified('${afEsc(o.id)}','NW')">归类保外</button>
+         ${afCanSkipQuote() ? `<button class="btn btn-sm btn-primary" onclick="openClassifySkipQuoteDialog('${afEsc(o.id)}')" title="归类为保外并跳过报价，直接指定工程师进入在修">保外·免报价派工</button>` : ''}`
       : afActionButtons(x.kind, o);
     return `<tr>
       <td style="font-weight:600"><a href="javascript:void(0)" onclick="openOrderDetail('${x.kind}','${afEsc(o.id)}')" style="color:var(--primary,#2563eb);cursor:pointer;text-decoration:none" title="查看该工单详情与全部备注">${afEsc(o.id || '-')}</a></td>
-      <td>${afCategoryBadge(x.cat)}</td>
+      <td>${afTypeCell(x.kind, o, x.cat)}</td>
       <td>${afEsc(o.customerName || o.signedCustomer || '-')}</td>
       <td>${afEsc(o.vehicleInfo || o.plateNumber || '-')}</td>
       <td>${status}</td>
@@ -1773,7 +1803,7 @@ function renderAllOrders() {
     </div>
     <div class="card" style="padding:0">
       <div class="table-wrap"><table>
-        <thead><tr><th>编号</th><th>分类</th><th>客户</th><th>车辆</th><th>状态</th><th>工程师</th><th>登记日期</th><th>操作</th></tr></thead>
+        <thead><tr><th>编号</th><th>维修类型 / 工单类型</th><th>客户</th><th>车辆</th><th>状态</th><th>工程师</th><th>登记日期</th><th>操作</th></tr></thead>
         <tbody id="allTableBody">${renderAllRows(all)}</tbody>
       </table></div>
     </div>
@@ -1848,6 +1878,77 @@ function classifyUnclassified(id, target) {
   closeModal();
   renderPage();
   showUploadStatus('已归入' + (target === 'WN' ? '保内' : '保外') + '工单', 'success');
+}
+
+// 待分类 → 保外，且确认无需报价：归类时直接指定工程师进入在修。
+// 与「归类保外」的区别：后者进报价流程；这里跳过报价，但仍保留归类与派工两段留痕。
+function openClassifySkipQuoteDialog(id) {
+  if (!afCanSkipQuote()) return showUploadStatus('只有调度或管理员可以免报价派工', 'error');
+  const o = (APP.unclassifiedOrders || []).find(x => x.id === id);
+  if (!o) return showUploadStatus('未找到该未分类工单', 'error');
+  const picked = o.engineer || o.repairEngineer || '';
+  showModal(`
+    <div class="modal-header"><div class="modal-title">归类保外 · 跳过报价直接派工 - ${afEsc(o.id)}</div><button class="modal-close" onclick="closeModal()">&times;</button></div>
+    <div class="modal-body">
+      <div class="qc-fact">当前为「未分类」。确认后将归入保外台账，状态直接置为「在修」，跳过客户报价确认环节；报价字段保持空白，但归类与派工都会写入操作留痕。</div>
+      <div class="form-grid" style="margin-top:10px">
+        <div class="form-group"><label class="form-label">客户</label><input class="form-input" value="${afEsc(o.customerName || o.signedCustomer || '-')}" readonly></div>
+        <div class="form-group"><label class="form-label">车辆 / Barcode</label><input class="form-input" value="${afEsc(o.vehicleInfo || o.plateNumber || '-')}" readonly></div>
+        <div class="form-group"><label class="form-label">维修工程师<span class="required">*</span></label>
+          <select class="form-select" id="classify_skip_eng">
+            <option value="">-- 请选择 --</option>
+            ${APP.engineers.map(e => `<option value="${afEsc(e)}" ${picked === e ? 'selected' : ''}>${afEsc(e)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group full"><label class="form-label">中台备注（选填）</label><textarea class="form-textarea" id="classify_skip_note" rows="2" placeholder="例如：客户已确认免报价，直接安排上门维修"></textarea></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal()">取消</button>
+      <button class="btn btn-primary" onclick="confirmClassifySkipQuote('${afEsc(o.id)}')">确认归类并派工</button>
+    </div>
+  `);
+}
+
+function confirmClassifySkipQuote(id) {
+  if (!afCanSkipQuote()) return showUploadStatus('只有调度或管理员可以免报价派工', 'error');
+  const eng = (document.getElementById('classify_skip_eng') || {}).value || '';
+  if (!eng) { alert('请选择维修工程师'); return; }
+  const note = (document.getElementById('classify_skip_note') || {}).value || '';
+  if (!AFG.actionable('NW', { status: '待客户确认' }, ME).some(t => t.action === 'skip_quote')) {
+    return showUploadStatus('当前岗位不能执行免报价派工', 'error');
+  }
+  const arr = APP.unclassifiedOrders || [];
+  const idx = arr.findIndex(x => x.id === id);
+  if (idx < 0) return showUploadStatus('未找到该未分类工单', 'error');
+  const o = Object.assign({}, arr[idx]);
+  const nwId = nextOrderId('nw');
+  const flow = AFG.NW_FLOW;
+  const nw = Object.assign({}, o, {
+    id: nwId,
+    originalUnclassifiedId: o.id,
+    signedCustomer: o.signedCustomer || o.customerName || '',
+    plateNumber: o.plateNumber || o.vehicleInfo || '',
+    orderType: o.orderType && o.orderType !== '待分类' ? o.orderType : '保外',
+    category: '保外',
+    status: '待客户确认',
+    statusRaw: '',
+    repairEngineer: eng,
+    flowTemplateVersion: flow.version,
+    flowTemplateEffectiveAt: flow.effectiveAt,
+    importDate: o.importDate || todayStr(),
+    source: o.source || '手工新建',
+    dataVersion: DATA_VERSION
+  });
+  arr.splice(idx, 1);
+  APP.unclassifiedOrders = arr;
+  APP.nonWarrantyOrders.push(nw);
+  AFG.appendAudit(nw, { action: 'classify', from: '未分类', to: '待客户确认', actor: ME, note: '人工归类为保外（跳过报价直接派工）' });
+  saveData(APP);
+  afCommit('NW', nwId, 'skip_quote', {
+    engineer: eng,
+    note: note ? '中台备注：' + note : ''
+  });
 }
 
 // 真实站点每天首开自动推送一次；测试夹具（example.test）不自动发，避免误发消息
@@ -2894,6 +2995,48 @@ function confirmDispatchWarranty(id) {
   const o = APP.warrantyOrders.find(x => x.id === id);
   if (o) o.platformNote = note;
   afCommit('WN', id, 'dispatch', { engineer: eng, note: '派单给 ' + eng + (note ? '；中台备注：' + note : '') });
+}
+
+// 保外待客户确认：确认无需报价时，调度/管理员可直接派工进入在修
+function openSkipQuoteModal(kind, id) {
+  const o = afFindOrder(kind, id);
+  if (!o) return showUploadStatus('工单不存在，或当前岗位无权查看', 'error');
+  if (!afCanSee(kind, o)) return afDenied();
+  if (!afCanSkipQuote()) return showUploadStatus('只有调度或管理员可以免报价派工', 'error');
+  const picked = o.repairEngineer || o.engineer || '';
+  showModal(`
+    <div class="modal-header"><div class="modal-title">跳过报价直接派工 - ${afEsc(o.id)}</div><button class="modal-close" onclick="closeModal()">&times;</button></div>
+    <div class="modal-body">
+      <div class="qc-fact">当前状态：<b>${afEsc(o.status)}</b> → 目标状态：<b>在修</b>。跳过客户报价确认环节，直接指定维修工程师；报价字段可后续在编辑中补录。</div>
+      <div class="form-grid" style="margin-top:10px">
+        <div class="form-group"><label class="form-label">客户</label><input class="form-input" value="${afEsc(o.signedCustomer || o.customerName || '-')}" readonly></div>
+        <div class="form-group"><label class="form-label">车辆 / Barcode</label><input class="form-input" value="${afEsc(o.plateNumber || o.vehicleInfo || '-')}" readonly></div>
+        <div class="form-group"><label class="form-label">选择维修工程师<span class="required">*</span></label>
+          <select class="form-select" id="skip_quote_eng">
+            <option value="">-- 请选择 --</option>
+            ${APP.engineers.map(e => `<option value="${afEsc(e)}" ${picked === e ? 'selected' : ''}>${afEsc(e)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group full"><label class="form-label">中台备注（选填）</label><textarea class="form-textarea" id="skip_quote_note" rows="2" placeholder="写明免报价原因或派工交代事项"></textarea></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal()">取消</button>
+      <button class="btn btn-primary" onclick="confirmSkipQuote('${kind}','${afEsc(o.id)}')">确认派工并开工</button>
+    </div>
+  `);
+}
+
+function confirmSkipQuote(kind, id) {
+  const eng = (document.getElementById('skip_quote_eng') || {}).value || '';
+  if (!eng) { alert('请选择维修工程师'); return; }
+  const note = (document.getElementById('skip_quote_note') || {}).value || '';
+  const o = afFindOrder(kind, id);
+  if (o && note) o.remark = (o.remark ? o.remark + '；' : '') + note;
+  afCommit(kind, id, 'skip_quote', {
+    engineer: eng,
+    note: note ? '中台备注：' + note : ''
+  });
 }
 
 // 报单步骤：记录 GSS 信息，以及参与维修工程师的工时数与里程数。
