@@ -197,12 +197,12 @@ const HANDLES = {
     assert.strictEqual(o.settleWorkers[1].mileage, '80');
     assert.strictEqual(o.gssFee, '9000');
   });
-  await ok('旧状态已结算在列表里显示为已报单', () => {
+  await ok('旧状态已结算在列表里保留原状态名', () => {
     const legacy = A.T.afFindOrder('WN', 'WN-U004');
     legacy.status = '已结算';
     const html = A.T.renderAllRows(A.T.afAllOrders().filter(x => x.o.id === 'WN-U004'));
-    assert.ok(html.indexOf('已报单') >= 0, '未显示新状态名');
-    assert.ok(html.indexOf('原「已结算」') >= 0, '未保留旧状态留痕');
+    assert.ok(html.indexOf('已结算') >= 0, '未显示原状态名');
+    assert.ok(html.indexOf('原「已结算」') < 0, '仍显示归一提示');
     legacy.status = '已终止';
   });
 

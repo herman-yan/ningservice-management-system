@@ -699,12 +699,14 @@ function afNormRepairSub(v) {
   return REPAIR_SUBSTATES.indexOf(v) >= 0 ? v : '';
 }
 
-// 状态展示文案：在修时把等待状态并到同一个徽标里，列表/详情口径一致
+// 状态展示文案：保留台账/导入时的原状态名；底层流转仍按 AFG 归一后的状态执行。
+// 例如原「已报单」「已完工」直接显示原名，不再额外显示「原「…」」提示。
 function afStatusText(kind, o) {
   const norm = AFG.normalizeStatus(kind, o && o.status);
   const sub = afNormRepairSub(o && o.repairSubStatus);
-  if (norm === '在修' && sub) return '在修 · ' + sub;
-  return norm;
+  const raw = (o && (o.statusRaw || o.status)) || norm;
+  if (norm === '在修' && sub) return raw + ' · ' + sub;
+  return raw;
 }
 
 function afStatusLegacyTag(kind, o) {
@@ -715,13 +717,12 @@ function afStatusLegacyTag(kind, o) {
     : '';
 }
 
-// 状态徽标：显式暴露「由旧口径归一而来」与「模板认不出的脏状态」，避免台账被误读；状态值一律转义后入 DOM
+// 状态徽标：展示台账里的原状态名，颜色按归一后的模板状态取，避免误读；
+// 不再追加「原「…」」或「状态待确认」后缀，状态值一律转义后入 DOM。
 function afStatusPill(kind, o) {
-  // 展示统一按当前口径（旧「已结算」显示为「已报单」），原值留痕不丢
   const norm = AFG.normalizeStatus(kind, o.status);
-  const label = afEsc(afStatusText(kind, o));
-  if (!AFG.isKnownStatus(kind, norm)) return `<span class="status-pill">${afEsc(o.status)} · 状态待确认</span>${afStatusLegacyTag(kind, o)}`;
-  return `<span class="status-pill status-${afEsc(norm)}">${label}</span>${afStatusLegacyTag(kind, o)}`;
+  const cls = AFG.isKnownStatus(kind, norm) ? ' status-' + afEsc(norm) : '';
+  return `<span class="status-pill${cls}">${afEsc(afStatusText(kind, o))}</span>`;
 }
 
 // 谁能改状态列：中台（调度）/管理员全量；技师只能改自己参与（主修/协同）的工单
