@@ -3470,6 +3470,15 @@ function renderExport() {
         <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px">共 ${APP.warehouseLogs.length} 条记录</p>
         <button class="btn btn-outline" onclick="exportCSV('warehouse')">导出仓库登记 CSV</button>
       </div>
+      <div class="card" style="grid-column:1/-1;border-color:#0F6E56">
+        <div class="card-title">🏷️ GSS 补录表（完工后补填）</div>
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:14px">按 GSS 工单详情页字段导出 Excel，供「从 Excel 导入」批量补录。导出前自动检查必填项；列头可在字段映射里改，拿到 GSS 官方模板后直接对齐即可，不用改代码。</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="exportGssSupplement('pending')">导出待补录（已完工且无GSS号）</button>
+          <button class="btn btn-outline" onclick="exportGssSupplement('all')">导出全部可见工单</button>
+          <button class="btn btn-outline" onclick="showGssMapping()">字段映射 / 列头设置</button>
+        </div>
+      </div>
       <div class="card">
         <div class="card-title">⚙️ 系统数据</div>
         <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px">导出/导入完整系统数据（JSON格式）</p>
@@ -3501,6 +3510,137 @@ function exportCSV(type) {
   a.href = URL.createObjectURL(blob);
   a.download = `${type}_${todayStr()}.csv`;
   a.click();
+}
+
+// ===== GSS 补录表导出 =====
+// GSS 是 Dynamics 365 模型驱动应用：命令栏随状态变化，完工后早期步骤补不回来。
+// 它自带「Excel 模板 / 从 Excel 导入」，这里按 GSS 工单详情页实际字段名生成同名列，
+// 作为本地补录前台；列头可配置，拿到 GSS 官方模板后只改列名即可，不用改代码。
+const GSS_EXPORT_DEFAULT_COLUMNS = [
+  { key:'workOrderNo', label:'内部工单号', header:'工单号', get:x => x.o.workOrderNo || x.o.id || '' },
+  { key:'source', label:'工单来源', header:'工单来源', get:x => x.o.repairSource || '' },
+  { key:'serviceType', label:'服务类型', header:'服务类型', get:x => x.o.orderType || x.o.repairType || '' },
+  { key:'serviceMode', label:'服务方式', header:'服务方式', get:x => gssExportSettings().serviceMode || '上门服务' },
+  { key:'engineer', label:'服务工程师', header:'服务工程师', get:x => x.o.engineer || x.o.repairEngineer || '' },
+  { key:'provider', label:'服务商', header:'服务商', get:x => gssExportSettings().provider || '宁家（北京）汽车服务有限公司' },
+  { key:'province', label:'省份/州', header:'省份/州', get:x => x.o.province || '' },
+  { key:'city', label:'城市', header:'城市', get:x => x.o.city || '' },
+  { key:'district', label:'区/县', header:'区/县', get:x => x.o.district || '' },
+  { key:'address', label:'详细地址', header:'详细地址', get:x => x.o.serviceAddress || oAddr(x.o) },
+  { key:'startDate', label:'实际维修开始日期', header:'实际维修开始日期(手工填写)', get:x => gssDate(x.o.startDate) },
+  { key:'completeDate', label:'实际维修完成日期', header:'实际维修完成日期(手工填写)', get:x => gssDate(x.o.completeDate || x.o.dealDate) },
+  { key:'faultTime', label:'故障发生时间', header:'故障发生时间', get:x => gssDate(x.o.faultTime || x.o.faultDate) },
+  { key:'plate', label:'车牌号码', header:'车牌号码', get:x => x.o.plateNumber || '' },
+  { key:'vin', label:'VIN号', header:'VIN号', get:x => x.o.vin || '' },
+  { key:'vehicleModel', label:'车型', header:'车型', get:x => x.o.vehicleModel || '' },
+  { key:'contact', label:'客户联系人', header:'客户联系人', get:x => x.o.contactPerson || x.o.contact || x.o.signedCustomer || '' },
+  { key:'phone', label:'联系电话', header:'联系电话', get:x => x.o.contactPhone || '' },
+  { key:'gssOrderNo', label:'已有GSS工单号', header:'GSS工单号(已有)', get:x => x.o.gssOrderNo || '' }
+];
+// GSS 详情页带 * 的必填项：服务类型/服务方式/故障地点四级
+const GSS_EXPORT_REQUIRED = ['serviceType','serviceMode','province','city','district','address'];
+
+function oAddr(o) {
+  if (!o) return '';
+  return [o.province, o.city, o.district, o.serviceAddress].filter(Boolean).join('');
+}
+function gssDate(v) {
+  if (!v) return '';
+  return String(v).replace('T', ' ').slice(0, 10).replace(/-/g, '/');
+}
+function gssExportSettings() {
+  try { return JSON.parse(localStorage.getItem('nj_gss_export_settings') || '{}') || {}; }
+  catch (e) { return {}; }
+}
+function gssHeader(key) {
+  const st = gssExportSettings();
+  return (st.headers && st.headers[key]) || (GSS_EXPORT_DEFAULT_COLUMNS.find(c => c.key === key) || {}).header || key;
+}
+function gssColumns() {
+  return GSS_EXPORT_DEFAULT_COLUMNS.map(c => Object.assign({}, c, { header: gssHeader(c.key) }));
+}
+// 待补录 = 已完工/竣工/报单且尚无 GSS 单号；终止/取消不导出
+function gssCandidates(scope) {
+  const all = afAllOrders();
+  if (scope === 'all') return all;
+  return all.filter(x => {
+    if (x.o.gssOrderNo) return false;
+    const raw = String(x.o.status || '');
+    if (/终止|取消|作废/.test(raw)) return false;
+    const norm = AFG.normalizeStatus(x.kind, x.o.status);
+    return ['已竣工','已报单','已结清'].indexOf(norm) >= 0 || /完工|竣工|结清|报单/.test(raw);
+  });
+}
+function gssBuildSheet(scope) {
+  const cols = gssColumns();
+  const list = gssCandidates(scope);
+  const rows = list.map(x => cols.map(c => c.get(x)));
+  const missing = [];
+  GSS_EXPORT_REQUIRED.forEach(key => {
+    const i = cols.findIndex(c => c.key === key);
+    if (i < 0) return;
+    const bad = rows.filter(r => !String(r[i] == null ? '' : r[i]).trim()).length;
+    if (bad) missing.push({ key: key, header: cols[i].header, count: bad });
+  });
+  return { headers: cols.map(c => c.header), rows: rows, missing: missing, total: rows.length };
+}
+function exportGssSupplement(scope) {
+  const sheet = gssBuildSheet(scope);
+  if (!sheet.total) return showUploadStatus('没有可导出的工单', 'error');
+  if (typeof XLSX === 'undefined' || !XLSX.utils) return showUploadStatus('Excel 组件未加载，请检查网络后重试', 'error');
+  const ws = XLSX.utils.aoa_to_sheet([sheet.headers].concat(sheet.rows));
+  ws['!cols'] = sheet.headers.map(h => ({ wch: Math.max(12, Math.min(32, h.length * 2 + 4)) }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'GSS补录');
+  XLSX.writeFile(wb, 'GSS补录表_' + todayStr() + '.xlsx');
+  const tip = sheet.missing.length
+    ? '；缺失必填：' + sheet.missing.map(m => m.header + '(' + m.count + '条)').join('、') + '，请在 Excel 中补齐后再导入 GSS'
+    : '；必填项齐全';
+  showUploadStatus('已导出 ' + sheet.total + ' 条' + tip, sheet.missing.length ? 'info' : 'success');
+}
+function showGssMapping() {
+  const st = gssExportSettings();
+  const rows = GSS_EXPORT_DEFAULT_COLUMNS.map(c => `
+    <div class="form-group">
+      <label class="form-label">${afEsc(c.label)}<span class="optional">${afEsc(c.key)}</span></label>
+      <input class="form-input" id="gss_col_${afEsc(c.key)}" value="${afEsc(gssHeader(c.key))}">
+    </div>`).join('');
+  showModal(`
+    <div class="modal-header">
+      <div class="modal-title">GSS 补录字段映射</div>
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="qc-fact">导出列按 GSS 工单详情页实际字段命名。拿到 GSS 官方 Excel 模板后，把下面列头改成模板里的列名即可，导出逻辑不用动。</div>
+      <div class="form-grid">
+        <div class="form-group"><label class="form-label">默认服务商<span class="optional">provider</span></label><input class="form-input" id="gss_setting_provider" value="${afEsc(st.provider || '宁家（北京）汽车服务有限公司')}"></div>
+        <div class="form-group"><label class="form-label">默认服务方式<span class="optional">serviceMode</span></label><input class="form-input" id="gss_setting_serviceMode" value="${afEsc(st.serviceMode || '上门服务')}"></div>
+      </div>
+      <div class="detail-section-title" style="margin-top:14px">导出列头</div>
+      <div class="form-grid">${rows}</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal()">取消</button>
+      <button class="btn btn-primary" onclick="saveGssMapping()">保存列头</button>
+    </div>
+  `);
+}
+function saveGssMapping() {
+  const headers = {};
+  GSS_EXPORT_DEFAULT_COLUMNS.forEach(c => {
+    const el = document.getElementById('gss_col_' + c.key);
+    if (el && String(el.value || '').trim()) headers[c.key] = String(el.value).trim();
+  });
+  const p = document.getElementById('gss_setting_provider');
+  const m = document.getElementById('gss_setting_serviceMode');
+  const st = {
+    headers: headers,
+    provider: p && String(p.value || '').trim() ? String(p.value).trim() : '宁家（北京）汽车服务有限公司',
+    serviceMode: m && String(m.value || '').trim() ? String(m.value).trim() : '上门服务'
+  };
+  localStorage.setItem('nj_gss_export_settings', JSON.stringify(st));
+  closeModal();
+  showUploadStatus('GSS 导出列头已保存', 'success');
 }
 
 function exportJSON() {
