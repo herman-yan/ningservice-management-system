@@ -191,6 +191,13 @@ tbody tr { cursor: pointer; }
 /* Actions in table */
 .action-group { display: flex; gap: 4px; }
 .action-group .btn { white-space: nowrap; flex: 0 0 auto; }
+.specify-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
+.specify-card { text-align: left; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: #fff; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.specify-card:hover { border-color: var(--primary,#2563eb); box-shadow: 0 6px 18px rgba(37,99,235,.12); transform: translateY(-1px); }
+.specify-card.accent { border-color: #bfdbfe; background: #f8fbff; }
+.specify-icon { width: 30px; height: 30px; border-radius: 8px; background: #eff6ff; color: var(--primary,#2563eb); font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
+.specify-name { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+.specify-desc { font-size: 12px; color: var(--text-secondary); line-height: 1.6; }
 
 /* Responsive — 恢复原有左侧固定控制栏；手机端仅压缩栏宽，表格横向滑动 */
 @media (max-width: 768px) {
@@ -1733,10 +1740,9 @@ function renderAllRows(list) {
     const o = x.o;
     const status = x.kind === 'U' ? (o.status || '待归类') : afStatusCell(x.kind, o);
     const actions = x.kind === 'U'
-      ? `${AFG.isReadonly(ME.role) ? '' : `<button class="btn btn-sm btn-outline" onclick="openUnclassifiedForm('${afEsc(o.id)}')">编辑</button>`}
-         <button class="btn btn-sm btn-outline" onclick="classifyUnclassified('${afEsc(o.id)}','WN')">归类保内</button>
-         <button class="btn btn-sm btn-outline" onclick="classifyUnclassified('${afEsc(o.id)}','NW')">归类保外</button>
-         ${afCanSkipQuote() ? `<button class="btn btn-sm btn-primary" onclick="openClassifySkipQuoteDialog('${afEsc(o.id)}')" title="归类为保外并跳过报价，直接指定工程师进入在修">保外·免报价派工</button>` : ''}`
+      ? (AFG.isReadonly(ME.role)
+          ? '<span style="font-size:12px;color:var(--text-secondary)">只读岗位</span>'
+          : `<button class="btn btn-sm btn-primary" onclick="openSpecifyTypeDialog('${afEsc(o.id)}')" title="编辑信息或归类到保内/保外">指定类型</button>`)
       : afActionButtons(x.kind, o);
     return `<tr>
       <td style="font-weight:600"><a href="javascript:void(0)" onclick="openOrderDetail('${x.kind}','${afEsc(o.id)}')" style="color:var(--primary,#2563eb);cursor:pointer;text-decoration:none" title="查看该工单详情与全部备注">${afEsc(o.id || '-')}</a></td>
@@ -1849,6 +1855,50 @@ function nextOrderId(prefix) {
   const stamp = String(d.getFullYear()).slice(2) + p2(d.getMonth() + 1) + p2(d.getDate()) + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds());
   const seq = String(APP.idCounters[prefix]).padStart(4, '0');
   return (prefix === 'wn' ? 'WN-' : 'NW-') + stamp + '-' + afDeviceSalt() + seq;
+}
+
+// 待归类工单：把「编辑 / 归类保内 / 归类保外 / 免报价派工」收敛为一个「指定类型」弹窗，
+// 避免总览操作列按钮过多；弹窗内仍保留全部动作与岗位门控。
+function openSpecifyTypeDialog(id) {
+  if (AFG.isReadonly(ME.role)) return showUploadStatus('当前岗位为只读，不能操作待归类工单', 'error');
+  const o = (APP.unclassifiedOrders || []).find(x => x.id === id);
+  if (!o) return showUploadStatus('未找到该待归类工单', 'error');
+  const canSkip = afCanSkipQuote();
+  showModal(`
+    <div class="modal-header">
+      <div class="modal-title">指定工单类型 - ${afEsc(o.id)}</div>
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="qc-fact">
+        当前工单处于「待归类」。请先确认归属，再进入对应台账继续流转；归类动作会写入操作留痕。
+        若信息尚未填全，可先「编辑工单信息」。
+      </div>
+      <div class="specify-grid">
+        <button class="specify-card" onclick="openWarrantyForm('${afEsc(o.id)}','U')">
+          <div class="specify-icon">✎</div>
+          <div class="specify-name">编辑工单信息</div>
+          <div class="specify-desc">补全客户、故障、上门服务等字段，类型仍保持待归类</div>
+        </button>
+        <button class="specify-card" onclick="classifyUnclassified('${afEsc(o.id)}','WN')">
+          <div class="specify-icon">内</div>
+          <div class="specify-name">归类保内</div>
+          <div class="specify-desc">归入保内台账，按保内流程派工结算</div>
+        </button>
+        <button class="specify-card" onclick="classifyUnclassified('${afEsc(o.id)}','NW')">
+          <div class="specify-icon">外</div>
+          <div class="specify-name">归类保外</div>
+          <div class="specify-desc">归入保外台账，走客户报价确认流程</div>
+        </button>
+        ${canSkip ? `<button class="specify-card accent" onclick="openClassifySkipQuoteDialog('${afEsc(o.id)}')">
+          <div class="specify-icon">⚡</div>
+          <div class="specify-name">保外·免报价派工</div>
+          <div class="specify-desc">确认无需报价，直接指定工程师进入在修</div>
+        </button>` : ''}
+      </div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal()">取消</button></div>
+  `);
 }
 
 // 未分类工单人工归类：进入对应台账后走各自原有流程，不破坏历史事实
@@ -2222,29 +2272,33 @@ function openNewOrderChooser() {
   openWarrantyForm();
 }
 
-// 未分类工单：仅登记最小必要信息，后续人工归类时再进入保内/保外完整流程
+// 未分类工单：编辑时复用建单完整表单（与新建工单同样的页面），保证字段齐全、不遗漏；
+// 新建仍保留最小必要信息登记入口。
 function openUnclassifiedForm(id) {
-  const o = id ? afUnclassified().find(x => x.id === id) : null;
-  const isNew = !o;
+  if (id) {
+    const o = afUnclassified().find(x => x.id === id);
+    if (!o) return showUploadStatus('未找到该待归类工单', 'error');
+    return openWarrantyForm(id, 'U');
+  }
   showModal(`
     <div class="modal-header">
-      <div class="modal-title">${isNew ? '新建未分类工单' : '编辑未分类工单 - ' + afEsc(o.id)}</div>
+      <div class="modal-title">新建未分类工单</div>
       <button class="modal-close" onclick="closeModal()">&times;</button>
     </div>
     <div class="modal-body">
       <div class="form-grid">
-        <div class="form-group"><label class="form-label">登记日期<span class="required">*</span></label><input class="form-input" type="date" id="f_u_registerDate" value="${o?.registerDate || todayStr()}"></div>
-        <div class="form-group"><label class="form-label">客户名称</label><select class="form-select" id="f_u_customerName">${customerOptionsHtml(o?.customerName)}</select></div>
-        <div class="form-group"><label class="form-label">车辆信息（选填）</label><input class="form-input" id="f_u_vehicleInfo" value="${afEsc(o?.vehicleInfo || '')}" placeholder="车牌号 / VIN（可不填）"></div>
-        <div class="form-group"><label class="form-label">联系人</label><input class="form-input" id="f_u_contact" value="${afEsc(o?.contact || '')}"></div>
+        <div class="form-group"><label class="form-label">登记日期<span class="required">*</span></label><input class="form-input" type="date" id="f_u_registerDate" value="${todayStr()}"></div>
+        <div class="form-group"><label class="form-label">客户名称</label><select class="form-select" id="f_u_customerName">${customerOptionsHtml('')}</select></div>
+        <div class="form-group"><label class="form-label">车辆信息（选填）</label><input class="form-input" id="f_u_vehicleInfo" value="" placeholder="车牌号 / VIN（可不填）"></div>
+        <div class="form-group"><label class="form-label">联系人</label><input class="form-input" id="f_u_contact" value=""></div>
       </div>
-      ${siteFieldsHtml('u', o)}
-      <div class="form-group" style="margin-top:10px"><label class="form-label">故障 / 需求描述<span class="required">*</span></label><textarea class="form-input" id="f_u_faultDesc" rows="4" placeholder="简要描述车辆问题或业务需求">${afEsc(o?.faultDesc || '')}</textarea></div>
-      <div class="form-group" style="margin-top:10px"><label class="form-label">备注</label><input class="form-input" id="f_u_note" value="${afEsc(o?.note || '')}"></div>
+      ${siteFieldsHtml('u', null)}
+      <div class="form-group" style="margin-top:10px"><label class="form-label">故障 / 需求描述<span class="required">*</span></label><textarea class="form-input" id="f_u_faultDesc" rows="4" placeholder="简要描述车辆问题或业务需求"></textarea></div>
+      <div class="form-group" style="margin-top:10px"><label class="form-label">备注</label><input class="form-input" id="f_u_note" value=""></div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal()">取消</button>
-      <button class="btn btn-primary" onclick="saveUnclassified('${afEsc(id || '')}')">保存工单</button>
+      <button class="btn btn-primary" onclick="saveUnclassified('')">保存工单</button>
     </div>
   `);
 }
@@ -2286,12 +2340,13 @@ function saveUnclassified(editId) {
   showUploadStatus(editId ? '未分类工单已更新' : '未分类工单已登记，可在总览中归类到保内/保外', 'success');
 }
 
-function openWarrantyForm(id) {
-  const o = id ? APP.warrantyOrders.find(x => x.id === id) : null;
+function openWarrantyForm(id, kind) {
+  const K = kind === 'U' ? 'U' : 'WN';
+  const o = id ? (K === 'U' ? afUnclassified().find(x => x.id === id) : APP.warrantyOrders.find(x => x.id === id)) : null;
   const isNew = !o;
   const html = `
     <div class="modal-header">
-      <div class="modal-title">${isNew ? '新建保内工单' : '编辑保内工单 - ' + o.id}</div>
+      <div class="modal-title">${isNew ? '新建工单' : (K === 'U' ? '编辑未分类工单 - ' + o.id : '编辑工单 - ' + o.id)}</div>
       <button class="modal-close" onclick="closeModal()">&times;</button>
     </div>
     <div class="modal-body">
@@ -2322,14 +2377,14 @@ function openWarrantyForm(id) {
             </select>
           </div>
           <div class="form-group">
-            <label class="form-label">工单类型</label>
+            <label class="form-label">工单类型${isNew ? '<span class="optional">默认待分类</span>' : ''}</label>
             <select class="form-select" id="f_wn_orderType">
+              <option value="待分类" ${(!o || o?.orderType==='待分类' || o?.orderType==='')?'selected':''}>待分类</option>
               <option value="EU5检测" ${o?.orderType==='EU5检测'?'selected':''}>EU5检测</option>
               <option value="保内" ${o?.orderType==='保内'?'selected':''}>保内</option>
               <option value="保外" ${o?.orderType==='保外'?'selected':''}>保外</option>
               <option value="批改" ${o?.orderType==='批改'?'selected':''}>批改</option>
               <option value="非售后" ${o?.orderType==='非售后'?'selected':''}>非售后</option>
-              <option value="待分类" ${o?.orderType==='待分类'?'selected':''}>待分类</option>
             </select>
           </div>
           <div class="form-group full">
@@ -2371,11 +2426,54 @@ function openWarrantyForm(id) {
     </div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal()">取消</button>
-      ${isNew ? '<button class="btn btn-outline" onclick="openNonWarrantyForm()">改登记保外工单</button>' : ''}
-      <button class="btn btn-primary" onclick="saveWarranty('${id||''}')">${isNew?'创建工单':'保存修改'}</button>
+      ${isNew && K === 'WN' ? '<button class="btn btn-outline" onclick="openNonWarrantyForm()">改登记保外工单</button>' : ''}
+      <button class="btn btn-primary" onclick="${K === 'U' ? `saveUnclassifiedFull('${afEsc(id || '')}')` : `saveWarranty('${afEsc(id || '')}')`}">${isNew?'创建工单':'保存修改'}</button>
     </div>
   `;
   showModal(html);
+}
+
+// 待归类工单：用「新建工单」完整表单编辑后保存，字段与保内建单一致，
+// 但不改变待归类状态，仍留在未分类台账等待「指定类型」。
+function saveUnclassifiedFull(editId) {
+  if (!editId) return showUploadStatus('缺少工单编号，无法保存', 'error');
+  const arr = APP.unclassifiedOrders || [];
+  const idx = arr.findIndex(x => x.id === editId);
+  if (idx < 0) return showUploadStatus('未找到该待归类工单', 'error');
+  const old = arr[idx];
+  const val = (id, fallback) => {
+    const el = document.getElementById(id);
+    return el ? el.value : (fallback === undefined ? '' : fallback);
+  };
+  const data = {
+    registerDate: val('f_wn_registerDate', old.registerDate || todayStr()),
+    customerName: val('f_wn_customerName', old.customerName || ''),
+    contact: val('f_wn_contact', old.contact || ''),
+    vehicleInfo: val('f_wn_vehicleInfo', old.vehicleInfo || ''),
+    repairType: val('f_wn_repairType', old.repairType || '乘用车'),
+    faultDesc: val('f_wn_faultDesc', old.faultDesc || ''),
+    platformNote: val('f_wn_platformNote', old.platformNote || ''),
+    externalService: val('f_wn_externalService', old.externalService || ''),
+    pm: val('f_wn_pm', old.pm || ''),
+    ...readSiteFields('wn', old)
+  };
+  if (!data.customerName || !data.faultDesc) {
+    alert('请填写必填项：客户名称、故障描述');
+    return;
+  }
+  const next = Object.assign({}, old, data, {
+    orderType: '待分类',
+    status: '待归类',
+    statusRaw: '',
+    category: '未分类'
+  });
+  AFG.appendAudit(next, { action: 'edit', from: old.status || '待归类', to: '待归类', actor: ME, note: '编辑待归类工单信息（完整表单）' });
+  arr[idx] = next;
+  APP.unclassifiedOrders = arr;
+  saveData(APP);
+  closeModal();
+  renderPage();
+  showUploadStatus('待归类工单信息已更新，可在总览中「指定类型」', 'success');
 }
 
 function saveWarranty(editId) {
@@ -3468,16 +3566,30 @@ function filterNonWarrantyTime(period) {
 }
 
 function showModal(html) {
-  document.getElementById('modalContent').innerHTML = html;
-  document.getElementById('modalOverlay').classList.add('show');
+  const content = document.getElementById('modalContent');
+  const overlay = document.getElementById('modalOverlay');
+  content.innerHTML = html;
+  // 弹窗复用同一个滚动容器：必须显式归零，否则编辑页会沿用上次建单页的滚动位置，
+  // 看起来像「只显示下半段 / 页面显示不全」。
+  content.scrollTop = 0;
+  overlay.scrollTop = 0;
+  overlay.classList.add('show');
 }
 
 function closeModal() {
-  document.getElementById('modalOverlay').classList.remove('show');
+  const overlay = document.getElementById('modalOverlay');
+  overlay.classList.remove('show');
+  overlay.scrollTop = 0;
+  const content = document.getElementById('modalContent');
+  if (content) content.scrollTop = 0;
 }
 
 document.getElementById('modalOverlay').addEventListener('click', function(e) {
   if(e.target === this) closeModal();
+});
+// 弹窗可用 Esc 快速关闭，减少鼠标往返
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape' && document.getElementById('modalOverlay').classList.contains('show')) closeModal();
 });
 
 // ===== EXCEL UPLOAD =====
