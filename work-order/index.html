@@ -76,10 +76,6 @@ tbody tr { cursor: pointer; }
 /* Status pills */
 .status-pill { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }
 .status-legacy { margin-left: 4px; font-size: 11px; color: #b26a00; cursor: help; }
-/* 状态列可直接编辑：视觉上仍像徽标，点击即可改；手机端保证足够触控面积 */
-.status-edit { display: inline-flex; align-items: center; }
-.status-select { appearance: none; -webkit-appearance: none; max-width: 168px; border: 1px dashed #93c5fd; border-radius: 12px; background: #eff6ff; color: #1d4ed8; font-size: 12px; font-weight: 600; padding: 3px 22px 3px 10px; min-height: 28px; cursor: pointer; }
-.status-select:hover, .status-select:focus { border-color: #2563eb; background: #dbeafe; outline: none; }
 .status-待派工 { background: #f1f5f9; color: #64748b; }
 .status-已接单 { background: #f1f5f9; color: #64748b; }
 .status-待客户确认 { background: #fef3c7; color: #92400e; }
@@ -194,6 +190,7 @@ tbody tr { cursor: pointer; }
 
 /* Actions in table */
 .action-group { display: flex; gap: 4px; }
+.action-group .btn { white-space: nowrap; flex: 0 0 auto; }
 
 /* Responsive — 恢复原有左侧固定控制栏；手机端仅压缩栏宽，表格横向滑动 */
 @media (max-width: 768px) {
@@ -616,6 +613,8 @@ function afScopeOverride() {
   return 'role';
 }
 function afApplyScope(list, linkIndex) {
+  // 信息隔离是硬规则：技师永远只看本人参与的工单，账号里的「全部」覆盖也不放行
+  if (ME && ME.role === 'TECHNICIAN') return AFG.visibleOrders('TECHNICIAN', list, ME, linkIndex);
   const sc = afScopeOverride();
   if (sc === 'all') return list.slice();
   if (sc === 'own') {
@@ -629,6 +628,18 @@ function afNonWarranty() {
   const idx = {};
   APP.warehouseLogs.forEach(l => { if (l.relatedOrder) idx[l.relatedOrder] = true; });
   return afApplyScope(APP.nonWarrantyOrders, idx);
+}
+
+// 单笔可见性：列表、详情、深链统一走同一道隔离闸门，技师拿不到他人工单内容
+function afCanSee(kind, o) {
+  if (!o) return false;
+  if (kind === 'WN') return afWarranty().some(x => x.id === o.id);
+  if (kind === 'NW') return afNonWarranty().some(x => (x.id && x.id === o.id) || (x.seq != null && String(x.seq) === String(o.seq)));
+  return afUnclassified().some(x => x.id === o.id);
+}
+function afDenied() {
+  showUploadStatus('当前岗位只能查看本人参与的工单', 'error');
+  return false;
 }
 
 function afFindOrder(kind, id) {
@@ -678,13 +689,21 @@ function afMergeInto(existing, incoming, keyFn) {
   return AFG.mergeImport(existing, incoming, keyFn, fields);
 }
 
-// 在修细分状态：工程师/中台可直接改，主状态仍保持「在修」不变，便于统计口径统一
-const REPAIR_SUBSTATES = ['真的在修', '等配件', '等客户反馈'];
+// 在修等待状态：由「等待」按钮选择，主状态仍保持「在修」不变，便于统计口径统一
+const REPAIR_SUBSTATES = ['等待再次上门', '等待配件到货', '等待客户反馈'];
+// 旧数据里这批值曾写作「等配件 / 等客户反馈 / 真的在修」，展示时归一到新口径
+const REPAIR_SUB_ALIAS = { '真的在修': '', '等配件': '等待配件到货', '等客户反馈': '等待客户反馈' };
+function afNormRepairSub(v) {
+  if (!v) return '';
+  if (REPAIR_SUB_ALIAS[v] !== undefined) return REPAIR_SUB_ALIAS[v];
+  return REPAIR_SUBSTATES.indexOf(v) >= 0 ? v : '';
+}
 
-// 状态展示文案：在修时把细分状态并到同一个徽标里，列表/详情口径一致
+// 状态展示文案：在修时把等待状态并到同一个徽标里，列表/详情口径一致
 function afStatusText(kind, o) {
   const norm = AFG.normalizeStatus(kind, o && o.status);
-  if (norm === '在修' && o && o.repairSubStatus) return '在修 · ' + o.repairSubStatus;
+  const sub = afNormRepairSub(o && o.repairSubStatus);
+  if (norm === '在修' && sub) return '在修 · ' + sub;
   return norm;
 }
 
@@ -716,57 +735,63 @@ function afCanEditStatus(kind, o) {
   return false;
 }
 
-function afStatusCell(kind, o) {
-  if (!afCanEditStatus(kind, o)) return afStatusPill(kind, o);
-  const norm = AFG.normalizeStatus(kind, o.status);
-  const current = (norm === '在修' && o.repairSubStatus)
-    ? 'sub:' + o.repairSubStatus
-    : 'status:' + norm;
-  const opts = ((AFG.flowOf(kind) || {}).states || []).map(s =>
-    `<option value="status:${afEsc(s)}"${current === 'status:' + s ? ' selected' : ''}>${afEsc(s)}</option>`
-  ).join('');
-  const subs = REPAIR_SUBSTATES.map(s =>
-    `<option value="sub:${afEsc(s)}"${current === 'sub:' + s ? ' selected' : ''}>在修 · ${afEsc(s)}</option>`
-  ).join('');
-  return `<span class="status-edit" onclick="event.stopPropagation()">
-    <select class="status-select" title="点击修改状态" aria-label="修改工单状态" onchange="afSetStatusFromCell('${kind}','${afEsc(o.id || o.seq || '')}',this.value)">
-      <optgroup label="主状态">${opts}</optgroup>
-      <optgroup label="在修细分">${subs}</optgroup>
-    </select>
-  </span>${afStatusLegacyTag(kind, o)}`;
-}
+// 状态列只读：按当前实际情况展示主状态（在修时并上等待状态），不再提供下拉直接改状态
+function afStatusCell(kind, o) { return afStatusPill(kind, o); }
 
-// 状态列直接编辑：只改状态/细分状态并留审计痕迹，不走按钮流转，也不清掉其它维修事实
-function afSetStatusFromCell(kind, id, value) {
+// 「等待」按钮：仅对在修工单开放，工程师/中台可把当前进度标为三种等待之一
+function openWaitDialog(kind, id) {
   const o = kind === 'WN'
     ? APP.warrantyOrders.find(x => x.id === id || String(x.seq) === String(id))
     : afFindNw(id);
-  if (!o) { showUploadStatus('找不到该工单，状态未修改', 'error'); return; }
+  if (!o) { showUploadStatus('找不到该工单', 'error'); return; }
+  if (AFG.normalizeStatus(kind, o.status) !== '在修') {
+    showUploadStatus('只有「在修」的工单可以设置等待状态', 'error');
+    return;
+  }
   if (!afCanEditStatus(kind, o)) {
-    showUploadStatus('当前岗位无权修改该工单状态', 'error');
-    renderPage();
+    showUploadStatus('当前岗位无权设置该工单的等待状态', 'error');
     return;
   }
-  const raw = String(value || '');
-  let status = '', sub = '';
-  if (raw.indexOf('sub:') === 0) { sub = raw.slice(4); status = '在修'; }
-  else if (raw.indexOf('status:') === 0) { status = raw.slice(7); }
-  else { status = raw; }
-  if (!AFG.isKnownStatus(kind, status) || (sub && REPAIR_SUBSTATES.indexOf(sub) < 0)) {
-    showUploadStatus('所选择的状态不在当前流转模板内，未修改', 'error');
-    renderPage();
-    return;
+  const cur = afNormRepairSub(o.repairSubStatus);
+  const opts = REPAIR_SUBSTATES.map((s, i) =>
+    `<button class="btn ${cur === s ? 'btn-primary' : 'btn-outline'}" style="width:100%;margin-bottom:10px;padding:12px 14px;text-align:left" onclick="afSetWaitState('${kind}','${afEsc(id)}','${afEsc(s)}')">${i + 1}. ${afEsc(s)}${cur === s ? '　✅ 当前' : ''}</button>`
+  ).join('');
+  showModal(`
+    <div class="modal-header"><div class="modal-title">设置等待状态 - ${afEsc(o.id || id)}</div><button class="modal-close" onclick="closeModal()">&times;</button></div>
+    <div class="modal-body">
+      <div class="qc-fact">当前状态：<b>${afEsc(afStatusText(kind, o))}</b>　操作人：${afEsc(ME.name)}（${afEsc(AFG.roleLabel(ME.role))}）</div>
+      <p style="font-size:12px;color:var(--text-secondary);margin:10px 0 14px">选择后状态列会直接显示对应等待状态，工单仍保持在修。</p>
+      ${opts}
+      ${cur ? `<button class="btn btn-sm btn-outline" style="width:100%" onclick="afSetWaitState('${kind}','${afEsc(id)}','')">取消等待，恢复为「在修」</button>` : ''}
+    </div>
+    <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal()">关闭</button></div>
+  `);
+}
+
+function afSetWaitState(kind, id, value) {
+  const o = kind === 'WN'
+    ? APP.warrantyOrders.find(x => x.id === id || String(x.seq) === String(id))
+    : afFindNw(id);
+  if (!o) { showUploadStatus('找不到该工单', 'error'); return; }
+  if (AFG.normalizeStatus(kind, o.status) !== '在修') {
+    showUploadStatus('只有「在修」的工单可以设置等待状态', 'error');
+    closeModal(); return;
   }
+  if (!afCanEditStatus(kind, o)) {
+    showUploadStatus('当前岗位无权设置该工单的等待状态', 'error');
+    closeModal(); return;
+  }
+  const sub = afNormRepairSub(value);
+  if (value && !sub) { showUploadStatus('等待状态不在可选范围内', 'error'); return; }
   const from = afStatusText(kind, o);
-  o.status = status;
-  if (status === '在修') o.repairSubStatus = sub || o.repairSubStatus || REPAIR_SUBSTATES[0];
+  if (sub) o.repairSubStatus = sub;
   else delete o.repairSubStatus;
-  delete o.statusRaw;
   o.statusEditedAt = new Date().toISOString();
   o.statusEditor = ME.name;
-  AFG.appendAudit(o, { action: 'status_edit', from: from, to: afStatusText(kind, o), actor: ME, note: '状态列手动调整' });
+  AFG.appendAudit(o, { action: 'wait_state', from: from, to: afStatusText(kind, o), actor: ME, note: sub ? '设置等待状态' : '取消等待状态' });
   saveData(APP);
-  showUploadStatus('状态已更新为「' + afStatusText(kind, o) + '」', 'success');
+  closeModal();
+  showUploadStatus(sub ? ('状态已更新为「' + afStatusText(kind, o) + '」') : '已取消等待，恢复为「在修」', 'success');
   renderPage();
 }
 
@@ -1322,6 +1347,10 @@ function afActionButtons(kind, o) {
       ['TECHNICIAN', 'DISPATCHER', 'ADMIN'].indexOf(ME.role) >= 0) {
     extra += `<button class="btn btn-sm btn-outline" onclick="openEngineerNote('${kind}','${afEsc(o.id)}')">工程师备注</button>`;
   }
+  // 等待按钮放在「工程师备注/编辑」之后、「申请协同/归类」等流转按钮之前
+  if (AFG.normalizeStatus(kind, o.status) === '在修' && afCanEditStatus(kind, o)) {
+    extra += `<button class="btn btn-sm btn-outline" onclick="openWaitDialog('${kind}','${afEsc(o.id)}')">等待</button>`;
+  }
   if (['已接单', '在修'].indexOf(o.status) >= 0 && !AFG.isReadonly(ME.role) &&
       ['TECHNICIAN', 'ADMIN'].indexOf(ME.role) >= 0 && afEngineerNames(kind, o).length) {
     extra += `<button class="btn btn-sm btn-outline" onclick="openTransferRequest('${kind}','${afEsc(o.id)}')">申请协同</button>`;
@@ -1391,7 +1420,7 @@ function renderPage() {
 function updateNavBadges() {
   const wnActive = afWarranty().filter(o => AFG.isActive('WN', o.status)).length;
   const nwActive = afNonWarranty().filter(o => AFG.isActive('NW', o.status)).length;
-  const uCount = (APP.unclassifiedOrders || []).length;
+  const uCount = afUnclassified().length;
   const badge = document.getElementById('nav-badge-allorders');
   if (badge) badge.textContent = wnActive + nwActive + uCount;
   const oldWn = document.getElementById('nav-badge-wn');
@@ -1561,7 +1590,8 @@ function renderStatusChart(orders, statuses) {
 // ===== 统一工单总览：底层仍是保内/保外两套台账，界面合并并按标签区分 =====
 let allCatFilter = '', allStatusFilter = '', allSearchText = '';
 
-function afUnclassified() { return APP.unclassifiedOrders || []; }
+// 未分类工单同样走可见范围过滤：技师只看自己参与的单，避免信息串岗
+function afUnclassified() { return afApplyScope(APP.unclassifiedOrders || []); }
 
 function afAllOrders() {
   const list = [];
@@ -2652,6 +2682,7 @@ function saveNonWarranty(editId) {
 function viewWarranty(id) {
   const o = APP.warrantyOrders.find(x => x.id === id);
   if(!o) return;
+  if (!afCanSee('WN', o)) return afDenied();
   const html = `
     <div class="modal-header">
       <div class="modal-title">保内工单详情 - ${o.id}</div>
@@ -2742,6 +2773,7 @@ function viewWarranty(id) {
 function viewNonWarranty(id) {
   const o = afFindNw(id);
   if(!o) return;
+  if (!afCanSee('NW', o)) return afDenied();
   const html = `
     <div class="modal-header">
       <div class="modal-title">保外工单详情 - ${o.id}</div>
@@ -3763,6 +3795,7 @@ function afOpenLinkedOrder() {
     showUploadStatus('链接指向的工单 ' + afEsc(id) + ' 尚未同步到本机，请点顶部「☁ 立即同步」后再打开', 'error');
     return false;
   }
+  if (!afCanSee(kind, found)) return afDenied();
   openOrderDetail(kind, found.id || id);
   return true;
 }

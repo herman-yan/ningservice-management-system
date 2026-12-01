@@ -142,7 +142,8 @@ P.GATE.submitLogin();
 ok('技师登录成功', P.GATE.current().name === '罗永豪');
 ok('技师现在可进报表中心', P.T.afCanEnter('report') === true);
 ok('技师现在可进数据导出', P.T.afCanEnter('export') === true);
-ok('数据范围为全部时可见全部工单', P.T.afWarranty().length === 2, '实得 ' + P.T.afWarranty().length);
+// 信息隔离是硬规则：技师即使被配置成全局范围，也只看到本人相关工单
+ok('技师即使配置为全局范围仍只见本人工单', P.T.afWarranty().length === 1, '实得 ' + P.T.afWarranty().length);
 // 改回仅本人
 P.GATE.openPanel();
 P.GATE.selfSave && null;
