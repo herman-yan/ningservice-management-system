@@ -90,8 +90,10 @@ function makeXlsx() {
   sheet.missing.forEach(m => { missing[m.key] = m.count; });
   ok('服务类型有 1 条缺失', missing.serviceType === 1, JSON.stringify(missing));
   ok('省份/州有 2 条缺失', missing.province === 2);
-  ok('城市有 1 条缺失', missing.city === 1, JSON.stringify(missing));
-  ok('区/县有 2 条缺失', missing.district === 2);
+  ok('城市自动从地址提取', r1[byKey.city] === '北京市', r1[byKey.city]);
+  ok('区县自动从地址提取', r1[byKey.district] === '大兴区', r1[byKey.district]);
+  ok('城市无缺失', missing.city === undefined, JSON.stringify(missing));
+  ok('区/县无缺失', missing.district === undefined, JSON.stringify(missing));
   ok('详细地址无缺失', missing.address === undefined);
   ok('已有 GSS 号的列保留空值', sheet.rows.every(r => !r[byKey.gssOrderNo]));
 
@@ -99,7 +101,8 @@ function makeXlsx() {
   const customStore = Object.assign({}, seed, {
     nj_gss_export_settings: {
       headers: { serviceType: '服务类型_模板列名', gssOrderNo: 'GSS单号' },
-      provider: '测试服务商', serviceMode: '现场服务'
+      provider: '测试服务商', serviceMode: '现场服务',
+      province: '河北省', city: '石家庄市', district: '长安区'
     }
   });
   const custom = loadPage('work-order/index.html', Object.assign({ storage: customStore }, HANDLES));
@@ -110,6 +113,8 @@ function makeXlsx() {
   const ci = {}; cCols.forEach((c, i) => { ci[c.key] = i; });
   ok('自定义服务商写入行', cs.rows.every(r => r[ci.provider] === '测试服务商'));
   ok('自定义服务方式写入行', cs.rows.every(r => r[ci.serviceMode] === '现场服务'));
+  ok('默认省市写入无省市字段的单', cs.rows[0][ci.province] === '河北省' && cs.rows[0][ci.city] === '石家庄市' && cs.rows[0][ci.district] === '长安区');
+  ok('工单自带城市优先于默认值', cs.rows[1][ci.city] === '北京市', cs.rows[1][ci.city]);
   ok('自定义列头进入表头', cs.headers.indexOf('服务类型_模板列名') >= 0);
   ok('缺失项用自定义列头提示', cs.missing.some(m => m.header === '服务类型_模板列名'));
 
@@ -137,13 +142,18 @@ function makeXlsx() {
   ok('弹窗标题为字段映射', (base.get('modalContent').innerHTML || '').indexOf('GSS 补录字段映射') >= 0);
   ok('弹窗列出默认服务商', (base.get('modalContent').innerHTML || '').indexOf('gss_setting_provider') >= 0);
   ok('弹窗列出服务类型列', (base.get('modalContent').innerHTML || '').indexOf('gss_col_serviceType') >= 0);
+  ok('弹窗列出默认省市', (base.get('modalContent').innerHTML || '').indexOf('gss_setting_province') >= 0);
   base.get('gss_col_serviceType').value = '服务类型_官方模板';
   base.get('gss_setting_provider').value = '宁家（北京）汽车服务有限公司';
   base.get('gss_setting_serviceMode').value = '上门服务';
+  base.get('gss_setting_province').value = '北京市';
+  base.get('gss_setting_city').value = '北京市';
+  base.get('gss_setting_district').value = '大兴区';
   base.T.saveGssMapping();
   const saved = JSON.parse(base.store.nj_gss_export_settings || '{}');
   ok('保存后列头写入存储', saved.headers && saved.headers.serviceType === '服务类型_官方模板', JSON.stringify(saved));
   ok('保存后服务商写入存储', saved.provider === '宁家（北京）汽车服务有限公司');
+  ok('保存后默认省市写入存储', saved.province === '北京市' && saved.city === '北京市' && saved.district === '大兴区');
   ok('保存后列头立即生效', base.T.gssHeader('serviceType') === '服务类型_官方模板');
 
   report();
