@@ -189,8 +189,20 @@ tbody tr { cursor: pointer; }
 .search-input { min-width: 200px; }
 
 /* Actions in table */
-.action-group { display: flex; gap: 4px; }
+.action-group { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
 .action-group .btn { white-space: nowrap; flex: 0 0 auto; }
+/* 操作列分层：主动作外露，辅助/终止动作收进「更多」，避免每行按钮堆叠 */
+.btn-outline-primary { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
+.btn-outline-primary:hover { background: #eff6ff; }
+.af-more-wrap { position: relative; display: inline-flex; flex: 0 0 auto; }
+.af-more-btn { gap: 4px; }
+.af-caret { font-size: 10px; opacity: .7; line-height: 1; }
+.af-more-menu { display: none; position: absolute; top: calc(100% + 4px); right: 0; z-index: 30; min-width: 156px; background: #fff; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(15,23,42,.14); padding: 4px; }
+.af-more-wrap.open .af-more-menu { display: block; }
+.af-menu-item { display: block; width: 100%; text-align: left; padding: 8px 10px; border: none; background: transparent; border-radius: 6px; font-size: 12px; color: var(--text); cursor: pointer; white-space: nowrap; }
+.af-menu-item:hover { background: #f1f5f9; color: var(--primary); }
+.af-menu-item.danger { color: var(--danger); }
+.af-menu-item.danger:hover { background: #fef2f2; }
 .specify-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
 .specify-card { text-align: left; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: #fff; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
 .specify-card:hover { border-color: var(--primary,#2563eb); box-shadow: 0 6px 18px rgba(37,99,235,.12); transform: translateY(-1px); }
@@ -1367,26 +1379,58 @@ function saveEngineerNote(kind, id) {
 
 function afActionButtons(kind, o) {
   const acts = AFG.actionable(kind, o, ME);
-  let extra = '';
-  // 工程师接单后即可记录待料/工序进度，不必等到开工；管理员同样可代填。
+  const extra = [];
+  const id = afEsc(o.id);
+  // 辅助动作：工程师接单后即可记录待料/工序进度，不必等到开工；管理员同样可代填。
   if (['已接单', '在修'].indexOf(o.status) >= 0 && !AFG.isReadonly(ME.role) &&
       ['TECHNICIAN', 'DISPATCHER', 'ADMIN'].indexOf(ME.role) >= 0) {
-    extra += `<button class="btn btn-sm btn-outline" onclick="openEngineerNote('${kind}','${afEsc(o.id)}')">工程师备注</button>`;
+    extra.push({ label: '工程师备注', onclick: `openEngineerNote('${kind}','${id}')`, tone: '' });
   }
-  // 等待按钮放在「工程师备注/编辑」之后、「申请协同/归类」等流转按钮之前
+  // 等待放在「工程师备注」之后、「申请协同」之前
   if (AFG.normalizeStatus(kind, o.status) === '在修' && afCanEditStatus(kind, o)) {
-    extra += `<button class="btn btn-sm btn-outline" onclick="openWaitDialog('${kind}','${afEsc(o.id)}')">等待</button>`;
+    extra.push({ label: '等待', onclick: `openWaitDialog('${kind}','${id}')`, tone: '' });
   }
   if (['已接单', '在修'].indexOf(o.status) >= 0 && !AFG.isReadonly(ME.role) &&
       ['TECHNICIAN', 'ADMIN'].indexOf(ME.role) >= 0 && afEngineerNames(kind, o).length) {
-    extra += `<button class="btn btn-sm btn-outline" onclick="openTransferRequest('${kind}','${afEsc(o.id)}')">申请协同</button>`;
+    extra.push({ label: '申请协同', onclick: `openTransferRequest('${kind}','${id}')`, tone: '' });
   }
-  if (!acts.length) return extra || (AFG.isReadonly(ME.role) ? '<span style="font-size:12px;color:var(--text-secondary)">只读岗位</span>' : '');
-  return extra + acts.map(t => {
-    const cls = t.action === 'cancel' || t.action === 'reject' ? 'btn btn-sm btn-outline' :
-      (t.action === 'clear' || t.action === 'close' ? 'btn btn-sm btn-outline' : 'btn btn-sm btn-primary');
-    return `<button class="${cls}" onclick="afOpenAction('${kind}','${afEsc(o.id)}','${t.action}')">${afEsc(t.label)}</button>`;
-  }).join('');
+  if (!acts.length && !extra.length) {
+    return AFG.isReadonly(ME.role) ? '<span style="font-size:12px;color:var(--text-secondary)">只读岗位</span>' : '';
+  }
+
+  // 分层：状态机前进动作外露；终止/驳回与辅助动作收进「更多」，避免每行按钮堆叠。
+  const primary = acts.filter(t => t.action !== 'cancel' && t.action !== 'reject');
+  const secondary = acts.filter(t => t.action === 'cancel' || t.action === 'reject');
+  // 无前进动作时，把第一个辅助动作提升为主按钮，避免整行只剩一个「更多」。
+  let promoted = null;
+  if (!primary.length && extra.length) promoted = extra.shift();
+
+  const main = [];
+  if (promoted) main.push(`<button class="btn btn-sm btn-outline" onclick="${promoted.onclick}">${afEsc(promoted.label)}</button>`);
+  primary.forEach((t, i) => {
+    const cls = i === 0 ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline-primary';
+    main.push(`<button class="${cls}" onclick="afOpenAction('${kind}','${id}','${t.action}')">${afEsc(t.label)}</button>`);
+  });
+
+  const menu = extra.concat(secondary.map(t => ({
+    label: t.label,
+    onclick: `afOpenAction('${kind}','${id}','${t.action}')`,
+    tone: 'danger'
+  })));
+  if (!menu.length) return main.join('');
+  return main.join('') + `<span class="af-more-wrap">
+    <button type="button" class="btn btn-sm btn-outline af-more-btn" onclick="afToggleMore(this,event)" title="更多操作">更多 <span class="af-caret">▾</span></button>
+    <span class="af-more-menu">${menu.map(m => `<button type="button" class="af-menu-item${m.tone ? ' danger' : ''}" onclick="${m.onclick}">${afEsc(m.label)}</button>`).join('')}</span>
+  </span>`;
+}
+
+function afToggleMore(btn, ev) {
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  const wrap = btn && btn.parentElement;
+  if (!wrap || !wrap.classList) return;
+  const wasOpen = wrap.classList.contains('open');
+  document.querySelectorAll('.af-more-wrap.open').forEach(el => { if (el !== wrap) el.classList.remove('open'); });
+  wrap.classList.toggle('open', !wasOpen);
 }
 
 
@@ -3749,6 +3793,12 @@ document.getElementById('modalOverlay').addEventListener('click', function(e) {
 // 弹窗可用 Esc 快速关闭，减少鼠标往返
 document.addEventListener('keydown', function(e) {
   if (e.key === 'Escape' && document.getElementById('modalOverlay').classList.contains('show')) closeModal();
+});
+// 点击操作列以外区域关闭「更多」菜单
+document.addEventListener('click', function(e) {
+  if (!e.target || !e.target.closest || !e.target.closest('.af-more-wrap')) {
+    document.querySelectorAll('.af-more-wrap.open').forEach(el => el.classList.remove('open'));
+  }
 });
 
 // ===== EXCEL UPLOAD =====
