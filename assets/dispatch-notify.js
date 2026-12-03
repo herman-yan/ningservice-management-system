@@ -18,7 +18,9 @@
   function orderUrl(kind, id, siteUrl) {
     var base = clean(siteUrl || SITE_URL);
     if (!base) return '';
-    var k = String(kind === 'WN' || kind === '保内' || kind === 'wn' ? 'WN' : 'NW');
+    // 待分类工单使用 U 通道，深链回未分类池；不能误拼成 NW 导致点开找不到单。
+    var k = String(kind === 'WN' || kind === '保内' || kind === 'wn' ? 'WN'
+      : (kind === 'U' || kind === '待分类' || kind === 'u' ? 'U' : 'NW'));
     return base + '?kind=' + k + '&id=' + encodeURIComponent(clean(id));
   }
 
@@ -46,18 +48,19 @@
     opts = opts || {};
     var o = order || {};
     var isWn = kind === 'WN' || kind === '保内' || kind === 'wn';
+    var isU = kind === 'U' || kind === '待分类' || kind === 'u';
     var id = pick(o, ['id', 'seq', 'orderNo', 'gssOrderNo']);
     return {
       id: id,
-      url: orderUrl(isWn ? 'WN' : 'NW', id, opts.siteUrl),
-      kind: isWn ? '保内' : '保外',
+      url: orderUrl(isWn ? 'WN' : (isU ? 'U' : 'NW'), id, opts.siteUrl),
+      kind: isWn ? '保内' : (isU ? '待分类' : '保外'),
       engineer: clean(engineer) || pick(o, ['engineer', 'repairEngineer']),
-      customer: isWn
-        ? pick(o, ['customerName', 'customer', 'contactName'])
-        : pick(o, ['signedCustomer', 'customerName', 'customer', 'bizContact']),
-      vehicle: isWn
-        ? pick(o, ['vehicleInfo', 'plateNumber', 'carNo'])
-        : pick(o, ['plateNumber', 'vehicleInfo', 'vin', 'barcode']),
+      customer: isU
+        ? pick(o, ['customerName', 'signedCustomer', 'customer', 'contactName', 'bizContact'])
+        : (isWn ? pick(o, ['customerName', 'customer', 'contactName']) : pick(o, ['signedCustomer', 'customerName', 'customer', 'bizContact'])),
+      vehicle: isU
+        ? pick(o, ['vehicleInfo', 'plateNumber', 'carNo', 'vin', 'barcode'])
+        : (isWn ? pick(o, ['vehicleInfo', 'plateNumber', 'carNo']) : pick(o, ['plateNumber', 'vehicleInfo', 'vin', 'barcode'])),
       fault: pick(o, ['faultDesc', 'projectType', 'orderType', 'fault', 'remark']),
       operator: clean(operator) || '未署名',
       time: localTime(now)

@@ -40,6 +40,10 @@ const seed = {
 
   group('2. 待归类操作列收敛');
   const rows = T.renderAllRows(T.afAllOrders().filter(x => x.kind === 'U'));
+  ok('派工按钮优先于指定类型', rows.indexOf('openUnclassifiedDispatchDialog') >= 0 &&
+    rows.indexOf('openUnclassifiedDispatchDialog') < rows.indexOf('openSpecifyTypeDialog'));
+  ok('派工是主按钮，指定类型是次按钮', /btn btn-sm btn-primary" onclick="openUnclassifiedDispatchDialog/.test(rows) &&
+    /btn btn-sm btn-outline" onclick="openSpecifyTypeDialog/.test(rows));
   ok('只显示一个指定类型按钮', (rows.match(/指定类型/g) || []).length === 1);
   ok('列表不再直接显示归类保内', rows.indexOf('归类保内') < 0);
   ok('列表不再直接显示归类保外', rows.indexOf('归类保外') < 0);

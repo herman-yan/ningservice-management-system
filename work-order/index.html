@@ -831,7 +831,7 @@ function pushDispatchNotice(kind, order, engineer, doneMsg, opts) {
     showUploadStatus((doneMsg || '派单已完成') + '；钉钉提醒模块未加载', 'error');
     return;
   }
-  const label = kind === 'WN' ? '保内' : '保外';
+  const label = kind === 'WN' ? '保内' : (kind === 'U' ? '待分类' : '保外');
   DISPATCH_NOTIFY.notify(label, order, engineer, operator, { force: !!opts.force }).then(r => {
     let tail;
     if (r.ok) {
@@ -1783,10 +1783,12 @@ function renderAllRows(list) {
   return list.map(x => {
     const o = x.o;
     const status = x.kind === 'U' ? (o.status || '待归类') : afStatusCell(x.kind, o);
+    // 待分类未派工单：先派工程师上门，工单类型可稍后再定。派工按钮优先于「指定类型」。
     const actions = x.kind === 'U'
       ? (AFG.isReadonly(ME.role)
           ? '<span style="font-size:12px;color:var(--text-secondary)">只读岗位</span>'
-          : `<button class="btn btn-sm btn-primary" onclick="openSpecifyTypeDialog('${afEsc(o.id)}')" title="编辑信息或归类到保内/保外">指定类型</button>`)
+          : `${afCanSkipQuote() ? `<button class="btn btn-sm btn-primary" onclick="openUnclassifiedDispatchDialog('${afEsc(o.id)}')" title="先指定工程师，类型稍后再定">${o.engineer ? '改派工程师' : '派工'}</button>` : ''}
+             <button class="btn btn-sm btn-outline" onclick="openSpecifyTypeDialog('${afEsc(o.id)}')" title="编辑信息或归类到保内/保外">指定类型</button>`)
       : afActionButtons(x.kind, o);
     return `<tr>
       <td style="font-weight:600"><a href="javascript:void(0)" onclick="openOrderDetail('${x.kind}','${afEsc(o.id)}')" style="color:var(--primary,#2563eb);cursor:pointer;text-decoration:none" title="查看该工单详情与全部备注">${afEsc(o.id || '-')}</a></td>
@@ -1901,7 +1903,64 @@ function nextOrderId(prefix) {
   return (prefix === 'wn' ? 'WN-' : 'NW-') + stamp + '-' + afDeviceSalt() + seq;
 }
 
-// 待归类工单：把「编辑 / 归类保内 / 归类保外 / 免报价派工」收敛为一个「指定类型」弹窗，
+// 待分类工单：派工优先于归类。只写入工程师，工单类型与状态保持「待分类 / 待归类」，
+// 后续可从操作列「指定类型」或从详情编辑里补设保内 / 保外，工程师随单带入台账。
+function openUnclassifiedDispatchDialog(id) {
+  if (AFG.isReadonly(ME.role)) return showUploadStatus('当前岗位为只读，不能派工', 'error');
+  if (!afCanSkipQuote()) return showUploadStatus('只有调度或管理员可以派工', 'error');
+  const o = (APP.unclassifiedOrders || []).find(x => x.id === id);
+  if (!o) return showUploadStatus('未找到该待分类工单', 'error');
+  const picked = o.engineer || '';
+  showModal(`
+    <div class="modal-header">
+      <div class="modal-title">${picked ? '改派工程师' : '派工'}（待分类） - ${afEsc(o.id)}</div>
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="qc-fact">当前工单仍是「待分类」。这里只指定工程师，工单类型保持不变，后续可在「指定类型」或详情编辑里补设保内 / 保外，工程师会随单带入对应台账。</div>
+      <div class="form-grid" style="margin-top:10px">
+        <div class="form-group"><label class="form-label">客户</label><input class="form-input" value="${afEsc(o.customerName || o.signedCustomer || '-')}" readonly></div>
+        <div class="form-group"><label class="form-label">车辆 / Barcode</label><input class="form-input" value="${afEsc(o.vehicleInfo || o.plateNumber || '-')}" readonly></div>
+        <div class="form-group"><label class="form-label">维修工程师<span class="required">*</span></label>
+          <select class="form-select" id="u_dispatch_eng">
+            <option value="">-- 请选择 --</option>
+            ${(APP.engineers || []).map(e => `<option value="${afEsc(e)}" ${picked === e ? 'selected' : ''}>${afEsc(e)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group full"><label class="form-label">中台备注（选填）</label><textarea class="form-textarea" id="u_dispatch_note" rows="2" placeholder="例如：客户已约明天上午上门，类型待确认"></textarea></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal()">取消</button>
+      <button class="btn btn-primary" onclick="confirmUnclassifiedDispatch('${afEsc(o.id)}')">确认派工</button>
+    </div>
+  `);
+}
+
+function confirmUnclassifiedDispatch(id) {
+  if (!afCanSkipQuote()) return showUploadStatus('只有调度或管理员可以派工', 'error');
+  const eng = (document.getElementById('u_dispatch_eng') || {}).value || '';
+  if (!eng) { alert('请选择维修工程师'); return; }
+  const note = (document.getElementById('u_dispatch_note') || {}).value || '';
+  const arr = APP.unclassifiedOrders || [];
+  const idx = arr.findIndex(x => x.id === id);
+  if (idx < 0) return showUploadStatus('未找到该待分类工单', 'error');
+  const old = arr[idx];
+  const next = Object.assign({}, old, { engineer: eng });
+  if (note) next.platformNote = (old.platformNote ? old.platformNote + '；' : '') + note;
+  AFG.appendAudit(next, {
+    action: 'dispatch', from: next.status || '待归类', to: next.status || '待归类', actor: ME,
+    note: '待分类工单先派工：' + eng + '，类型待确认' + (note ? '；' + note : '')
+  });
+  arr[idx] = next;
+  APP.unclassifiedOrders = arr;
+  saveData(APP);
+  closeModal();
+  renderPage();
+  pushDispatchNotice('U', next, eng, '已派 ' + eng + '，工单类型可稍后再定');
+}
+
+// 待归类工单：把「编辑 / 派工 / 指定类型 / 归类保内 / 归类保外 / 免报价派工」收敛为一个弹窗，
 // 避免总览操作列按钮过多；弹窗内仍保留全部动作与岗位门控。
 function openSpecifyTypeDialog(id) {
   if (AFG.isReadonly(ME.role)) return showUploadStatus('当前岗位为只读，不能操作待归类工单', 'error');
@@ -1915,10 +1974,15 @@ function openSpecifyTypeDialog(id) {
     </div>
     <div class="modal-body">
       <div class="qc-fact">
-        当前工单处于「待归类」。请先确认归属，再进入对应台账继续流转；归类动作会写入操作留痕。
+        当前工单处于「待归类」。可以先派工程师上门，工单类型稍后再定；派工与归类都会写入操作留痕。
         若信息尚未填全，可先「编辑工单信息」。
       </div>
       <div class="specify-grid">
+        <button class="specify-card accent" onclick="openUnclassifiedDispatchDialog('${afEsc(o.id)}')">
+          <div class="specify-icon">派</div>
+          <div class="specify-name">${o.engineer ? '改派工程师' : '先派工程师'}</div>
+          <div class="specify-desc">${o.engineer ? '当前工程师：' + afEsc(o.engineer) + '，可改派；类型仍保持待分类' : '先安排工程师上门，工单类型稍后再定'}</div>
+        </button>
         <button class="specify-card" onclick="openWarrantyForm('${afEsc(o.id)}','U')">
           <div class="specify-icon">✎</div>
           <div class="specify-name">编辑工单信息</div>
@@ -1946,25 +2010,29 @@ function openSpecifyTypeDialog(id) {
 }
 
 // 未分类工单人工归类：进入对应台账后走各自原有流程，不破坏历史事实
-function classifyUnclassified(id, target) {
+function classifyUnclassified(id, target, opts) {
+  opts = opts || {};
   if (AFG.isReadonly(ME.role)) return showUploadStatus('当前岗位为只读，不能归类工单', 'error');
   const arr = APP.unclassifiedOrders || [];
   const idx = arr.findIndex(o => o.id === id);
   if (idx < 0) return showUploadStatus('未找到该未分类工单', 'error');
   const o = Object.assign({}, arr[idx]);
+  // 先派人后定类型：详情编辑里改过的工程师随单带入台账，保内已有工程师直接置「已接单」。
+  if (opts.engineer !== undefined) o.engineer = opts.engineer;
+  const hasEng = !!o.engineer;
   if (target === 'WN') {
     if (!/^(WN-|NJ-)/.test(o.id || '')) o.id = nextOrderId('wn');
     o.customerName = o.customerName || o.signedCustomer || '';
     o.vehicleInfo = o.vehicleInfo || o.plateNumber || '';
-    o.status = AFG.isKnownStatus('WN', o.status) && AFG.isActive('WN', o.status) ? o.status : '未派工';
-    AFG.appendAudit(o, { action: 'classify', from: '未分类', to: o.status, actor: ME, note: '人工归类为保内' });
+    o.status = AFG.isKnownStatus('WN', o.status) && AFG.isActive('WN', o.status) ? o.status : (hasEng ? '已接单' : '未派工');
+    AFG.appendAudit(o, { action: 'classify', from: '未分类', to: o.status, actor: ME, note: '人工归类为保内' + (hasEng ? '，随单带入工程师 ' + o.engineer : '') });
     APP.warrantyOrders.push(o);
   } else {
     if (!/^(NW-)/.test(o.id || '')) o.id = nextOrderId('nw');
     o.signedCustomer = o.signedCustomer || o.customerName || '';
     o.plateNumber = o.plateNumber || o.vehicleInfo || '';
     o.status = AFG.isKnownStatus('NW', o.status) && AFG.isActive('NW', o.status) ? o.status : '待客户确认';
-    AFG.appendAudit(o, { action: 'classify', from: '未分类', to: o.status, actor: ME, note: '人工归类为保外' });
+    AFG.appendAudit(o, { action: 'classify', from: '未分类', to: o.status, actor: ME, note: '人工归类为保外' + (hasEng ? '，随单带入工程师 ' + o.engineer : '') });
     APP.nonWarrantyOrders.push(o);
   }
   arr.splice(idx, 1);
@@ -1972,7 +2040,9 @@ function classifyUnclassified(id, target) {
   saveData(APP);
   closeModal();
   renderPage();
-  showUploadStatus('已归入' + (target === 'WN' ? '保内' : '保外') + '工单', 'success');
+  const label = target === 'WN' ? '保内' : '保外';
+  showUploadStatus('已归入' + label + '工单' + (hasEng ? '（工程师：' + o.engineer + '）' : ''), 'success');
+  if (hasEng) pushDispatchNotice(target, o, o.engineer, '已归入' + label + '工单并指派工程师');
 }
 
 // 待分类 → 保外，且确认无需报价：归类时直接指定工程师进入在修。
@@ -2499,25 +2569,41 @@ function saveUnclassifiedFull(editId) {
     platformNote: val('f_wn_platformNote', old.platformNote || ''),
     externalService: val('f_wn_externalService', old.externalService || ''),
     pm: val('f_wn_pm', old.pm || ''),
+    // 详情编辑里的「工单类型」「责任工程师」必须落库，否则改了等于没改。
+    engineer: val('f_wn_engineer', old.engineer || ''),
     ...readSiteFields('wn', old)
   };
   if (!data.customerName || !data.faultDesc) {
     alert('请填写必填项：客户名称、故障描述');
     return;
   }
+  const pickedType = val('f_wn_orderType', old.orderType || '待分类');
   const next = Object.assign({}, old, data, {
     orderType: '待分类',
     status: '待归类',
     statusRaw: '',
     category: '未分类'
   });
-  AFG.appendAudit(next, { action: 'edit', from: old.status || '待归类', to: '待归类', actor: ME, note: '编辑待归类工单信息（完整表单）' });
+  AFG.appendAudit(next, {
+    action: 'edit', from: old.status || '待归类', to: '待归类', actor: ME,
+    note: '编辑待归类工单信息（完整表单）' + (data.engineer ? '，工程师 ' + data.engineer : '') + (pickedType && pickedType !== '待分类' ? '，指定类型 ' + pickedType : '')
+  });
   arr[idx] = next;
   APP.unclassifiedOrders = arr;
+  // 详情里补设类型：先保存编辑内容，再走既有归类流程，工程师随单带入对应台账。
+  if (pickedType && pickedType !== '待分类') {
+    next.orderType = pickedType;
+    saveData(APP);
+    const target = ['保内', 'EU5检测'].indexOf(pickedType) >= 0 ? 'WN' : 'NW';
+    return classifyUnclassified(editId, target, { engineer: data.engineer });
+  }
   saveData(APP);
   closeModal();
   renderPage();
-  showUploadStatus('待归类工单信息已更新，可在总览中「指定类型」', 'success');
+  showUploadStatus('待归类工单信息已更新，工程师：' + (data.engineer || '未指派') + '，类型可稍后再定', 'success');
+  if (data.engineer && data.engineer !== old.engineer) {
+    pushDispatchNotice('U', next, data.engineer, '待分类工单已指派工程师');
+  }
 }
 
 function saveWarranty(editId) {
@@ -2574,7 +2660,8 @@ function saveWarranty(editId) {
     u.status = '待归类';
     u.statusRaw = '';
     u.category = '未分类';
-    u.engineer = '';
+    // 新建待分类时填了工程师也算派工：先派人、类型后定，不能在这里清空。
+    u.engineer = data.engineer || (prev && prev.engineer) || '';
     u.source = (prev && prev.source) ? prev.source : '手工新建';
     u.importDate = u.importDate || todayStr();
     u.dataVersion = DATA_VERSION;
@@ -2584,12 +2671,18 @@ function saveWarranty(editId) {
       APP.idCounters.u = Number(APP.idCounters.u || 0) + 1;
       u.id = 'U-' + String(APP.idCounters.u).padStart(6, '0');
     }
-    AFG.appendAudit(u, { action: editId ? 'edit' : 'create', from: editId ? ((prev && prev.status) || '') : '', to: '待归类', actor: ME, note: '工单类型选「待分类」' });
+    AFG.appendAudit(u, {
+      action: editId ? 'edit' : 'create', from: editId ? ((prev && prev.status) || '') : '', to: '待归类', actor: ME,
+      note: '工单类型选「待分类」' + (u.engineer ? '，已指派工程师 ' + u.engineer : '')
+    });
     APP.unclassifiedOrders.push(u);
     saveData(APP);
     closeModal();
     renderPage();
     showUploadStatus(editId ? '工单已更新并转入未分类' : '工单已登记为未分类，可在总览中归类到保内或保外', 'success');
+    if (u.engineer && u.engineer !== (prev && prev.engineer)) {
+      pushDispatchNotice('U', u, u.engineer, '工单已登记为未分类并指派工程师');
+    }
     return;
   }
 
