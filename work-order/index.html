@@ -432,6 +432,9 @@ let _lastSavedSnapshot = null;
 let _syncTimer = null;
 let _syncing = false;
 let _syncPending = false;
+let _lastKnownRev = 0;
+let _autoPullTimer = null;
+let _autoPullBusy = false;
 
 function afCaptureSnapshot(data) {
   const snap = {};
@@ -531,10 +534,51 @@ async function afPullSharedOnBoot() {
   APP = loadData();
   DATA_STALE = false;
   _lastSavedSnapshot = afCaptureSnapshot(APP);
+  _lastKnownRev = Number(r.rev) || 0;
   renderIdentityBar();
   afApplyNavPermission();
   renderPage();
   return r;
+}
+
+// ===== 跨设备自动拉取 =====
+// 原实现只在启动时 pull 一次：工程师设备页面一直开着时，管理员改的状态永远不会出现。
+// 这里定时轮询公共副本，rev 变化才重渲染；弹窗打开时跳过，避免打断正在填写的表单。
+async function afAutoPull() {
+  if (typeof SHARED_STORE === 'undefined') return { ok: false, msg: '同步模块未加载' };
+  if (_autoPullBusy || _syncing) return { ok: false, msg: '同步进行中', skipped: true };
+  const overlay = document.getElementById('modalOverlay');
+  if (overlay && overlay.classList && overlay.classList.contains('show')) {
+    return { ok: false, msg: '弹窗打开中，暂不刷新', skipped: true };
+  }
+  _autoPullBusy = true;
+  try {
+    // autoApply:false —— 先取回来看 rev，避免无变化时反复写 localStorage。
+    const r = await SHARED_STORE.pull(localStorage, { autoApply: false });
+    if (!r.ok) return r;
+    const rev = Number(r.rev) || 0;
+    if (!r.hasData || !r.data) return { ok: true, rev: rev, changed: false };
+    if (_lastKnownRev && rev === _lastKnownRev) return { ok: true, rev: rev, changed: false };
+    SHARED_STORE.applyToLocal(localStorage, r.data);
+    APP = loadData();
+    DATA_STALE = false;
+    _lastSavedSnapshot = afCaptureSnapshot(APP);
+    _lastKnownRev = rev;
+    renderIdentityBar();
+    afApplyNavPermission();
+    renderPage();
+    if (typeof afShowSyncStatus === 'function') {
+      afShowSyncStatus('已自动同步其他设备的最新数据（第 ' + rev + ' 版）', 'success');
+    }
+    return { ok: true, rev: rev, changed: true };
+  } finally {
+    _autoPullBusy = false;
+  }
+}
+
+function afStartAutoPull(intervalMs) {
+  if (_autoPullTimer) return;
+  _autoPullTimer = setInterval(afAutoPull, intervalMs || 15000);
 }
 
 // ===== 岗位身份 + 流转护栏（逻辑与用例见 assets/aftersales-guardrails.js）=====
@@ -1378,7 +1422,12 @@ function saveEngineerNote(kind, id) {
 }
 
 function afActionButtons(kind, o) {
-  const acts = AFG.actionable(kind, o, ME);
+  let acts = AFG.actionable(kind, o, ME);
+  // 非售后单不走保外报价：隐藏「客户确认报价」，只留派工入口；按钮文案改为「派工」。
+  if (kind === 'NW' && o && (o.orderType === '非售后' || o.projectType === '非售后')) {
+    acts = acts.filter(t => t.action !== 'quote_confirm')
+      .map(t => Object.assign({}, t, t.action === 'skip_quote' ? { label: '派工' } : {}));
+  }
   const extra = [];
   const id = afEsc(o.id);
   // 辅助动作：工程师接单后即可记录待料/工序进度，不必等到开工；管理员同样可代填。
@@ -4331,6 +4380,9 @@ async function initApp() {
       console.error('Failed to load default data:', e);
     }
   }
+
+  // 跨设备自动拉取：页面一直开着也能看到其他设备改的状态，无需手动刷新/同步。
+  afStartAutoPull();
 
   // 钉钉提醒里的「打开工单填写」链接：?kind=WN&id=xxx，登录后自动定位到该单详情
   afOpenLinkedOrder();
