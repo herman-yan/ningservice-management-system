@@ -1832,11 +1832,15 @@ function renderAllRows(list) {
   return list.map(x => {
     const o = x.o;
     const status = x.kind === 'U' ? (o.status || '待归类') : afStatusCell(x.kind, o);
-    // 待分类未派工单：先派工程师上门，工单类型可稍后再定。派工按钮优先于「指定类型」。
+    // 待分类工单：已派工程师即可先开始维修，工单类型稍后再定。
+    // 开始维修优先于「指定类型」；派工/改派仅调度管理员可见。
+    const uStatus = o.status || '待归类';
+    const uCanStart = o.engineer && uStatus === '待归类' && afCanEditStatus('U', o);
     const actions = x.kind === 'U'
       ? (AFG.isReadonly(ME.role)
           ? '<span style="font-size:12px;color:var(--text-secondary)">只读岗位</span>'
-          : `${afCanSkipQuote() ? `<button class="btn btn-sm btn-primary" onclick="openUnclassifiedDispatchDialog('${afEsc(o.id)}')" title="先指定工程师，类型稍后再定">${o.engineer ? '改派工程师' : '派工'}</button>` : ''}
+          : `${uCanStart ? `<button class="btn btn-sm btn-primary" onclick="startUnclassifiedRepair('${afEsc(o.id)}')" title="已派工程师，先开工，类型稍后再定">开始维修</button>` : ''}
+             ${afCanSkipQuote() ? `<button class="btn btn-sm ${uCanStart ? 'btn-outline' : 'btn-primary'}" onclick="openUnclassifiedDispatchDialog('${afEsc(o.id)}')" title="先指定工程师，类型稍后再定">${o.engineer ? '改派工程师' : '派工'}</button>` : ''}
              <button class="btn btn-sm btn-outline" onclick="openSpecifyTypeDialog('${afEsc(o.id)}')" title="编辑信息或归类到保内/保外">指定类型</button>`)
       : afActionButtons(x.kind, o);
     return `<tr>
@@ -2007,6 +2011,33 @@ function confirmUnclassifiedDispatch(id) {
   closeModal();
   renderPage();
   pushDispatchNotice('U', next, eng, '已派 ' + eng + '，工单类型可稍后再定');
+}
+
+// 待分类工单直接开工：已派工程师即可「开始维修」，状态推进到「在修」，
+// 工单类型仍保持「待分类」，仍留在未分类台账，后续再补设保内/保外。
+// 与归类后再走 WN/NW 流程不同，这里只改状态，不做台账迁移。
+function startUnclassifiedRepair(id) {
+  if (AFG.isReadonly(ME.role)) return showUploadStatus('当前岗位为只读，不能开始维修', 'error');
+  const arr = APP.unclassifiedOrders || [];
+  const idx = arr.findIndex(x => x.id === id);
+  if (idx < 0) return showUploadStatus('未找到该待分类工单', 'error');
+  const old = arr[idx];
+  if (!afCanEditStatus('U', old)) return showUploadStatus('当前岗位无权操作该工单', 'error');
+  if (!old.engineer) return showUploadStatus('请先指定维修工程师后再开始维修', 'error');
+  const from = old.status || '待归类';
+  if (from === '在修') return showUploadStatus('该工单已在维修中', 'error');
+  const next = Object.assign({}, old, { status: '在修', statusRaw: '' });
+  AFG.appendAudit(next, {
+    action: 'start', from: from, to: '在修', actor: ME,
+    note: '待分类工单直接开始维修（工程师 ' + old.engineer + '），工单类型待补设'
+  });
+  arr[idx] = next;
+  APP.unclassifiedOrders = arr;
+  saveData(APP);
+  closeModal();
+  renderPage();
+  showUploadStatus('已开始维修，工单类型可稍后在「指定类型」中补设', 'success');
+  pushDispatchNotice('U', next, next.engineer, '工单已开始维修，类型可稍后补设');
 }
 
 // 待归类工单：把「编辑 / 派工 / 指定类型 / 归类保内 / 归类保外 / 免报价派工」收敛为一个弹窗，
@@ -2627,14 +2658,16 @@ function saveUnclassifiedFull(editId) {
     return;
   }
   const pickedType = val('f_wn_orderType', old.orderType || '待分类');
+  // 已开始维修的待分类单，编辑信息时保留「在修」，不再打回「待归类」。
+  const nextStatus = (old.status === '在修') ? '在修' : '待归类';
   const next = Object.assign({}, old, data, {
     orderType: '待分类',
-    status: '待归类',
+    status: nextStatus,
     statusRaw: '',
     category: '未分类'
   });
   AFG.appendAudit(next, {
-    action: 'edit', from: old.status || '待归类', to: '待归类', actor: ME,
+    action: 'edit', from: old.status || '待归类', to: nextStatus, actor: ME,
     note: '编辑待归类工单信息（完整表单）' + (data.engineer ? '，工程师 ' + data.engineer : '') + (pickedType && pickedType !== '待分类' ? '，指定类型 ' + pickedType : '')
   });
   arr[idx] = next;
