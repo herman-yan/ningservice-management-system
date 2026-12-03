@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1B4A8B">
+<meta name="description" content="客户报修系统功能演示 · 在线报修、进度追踪、后台受理全流程 · 宁家服务数字化运营系统">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231B4A8B'/%3E%3Cpath d='M16 6a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7z' fill='none' stroke='white' stroke-width='2'/%3E%3Ccircle cx='16' cy='13' r='2.5' fill='white'/%3E%3C/svg%3E">
+<title>客户报修系统 · 宁家服务数字化运营系统</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.cn" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.cn" crossorigin>
+<link href="https://fonts.googleapis.cn/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+/* ============================================================
+   客户报修系统 · 沿用主站设计系统
+   本页是报修小程序的「浏览器功能版」：完整业务流程 + 本地数据持久化
+   ============================================================ */
+* { margin:0; padding:0; box-sizing:border-box; }
+:root{
+  --brand:#0E2A47; --brand-2:#15395B; --brand-line:#1E4A7A;
+  --blue:#1B4A8B; --blue-2:#2E6FC7; --blue-50:#EEF4FC; --blue-100:#DCE9F8;
+  --c-blue:#2563EB; --c-teal:#0D9488; --c-green:#15803D; --c-amber:#D97706; --c-red:#B42318;
+  --bg:#F4F6FB; --bg-soft:#EEF2F8; --card:#FFFFFF; --border:#E5E9F1; --border-2:#DCE2EC;
+  --text:#1F2A3A; --text-2:#5B6B82; --text-3:#93A1B5;
+  --shadow-sm:0 1px 2px rgba(16,32,64,.05);
+  --shadow:0 1px 3px rgba(16,32,64,.06),0 10px 28px rgba(16,32,64,.06);
+  --shadow-lg:0 4px 12px rgba(16,32,64,.08),0 18px 42px rgba(16,32,64,.10);
+  --radius:16px; --radius-sm:11px;
+  --font-sans:'Inter','Noto Sans SC',-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+html{ -webkit-text-size-adjust:100%; scroll-behavior:smooth; }
+body{
+  font-family:var(--font-sans); background-color:var(--bg);
+  background-image:radial-gradient(rgba(16,42,71,.035) 1px,transparent 1px);
+  background-size:22px 22px; color:var(--text); min-height:100vh; line-height:1.6;
+  -webkit-font-smoothing:antialiased; overflow-x:hidden;
+}
+button{ font:inherit; cursor:pointer; }
+
+/* ---------- 顶栏 ---------- */
+.topbar{
+  background:linear-gradient(120deg,rgba(14,42,71,.97),rgba(21,57,91,.97));
+  color:#fff; position:sticky; top:0; z-index:50;
+  box-shadow:0 1px 0 rgba(255,255,255,.06),0 6px 22px rgba(14,42,71,.18);
+}
+.topbar-inner{ max-width:1280px; margin:0 auto; padding:0 28px; height:66px;
+  display:flex; align-items:center; justify-content:space-between; gap:20px; }
+.brand{ display:flex; align-items:center; gap:14px; min-width:0; }
+.brand-chip{ background:#fff; border-radius:10px; padding:7px 15px; line-height:0; flex-shrink:0;
+  box-shadow:0 1px 2px rgba(0,0,0,.16),0 3px 10px rgba(14,42,71,.28); }
+.brand-logo{ height:34px; width:auto; display:block; object-fit:contain; }
+.brand-divider{ width:1px; height:28px; background:rgba(255,255,255,.20); flex-shrink:0; }
+.brand-name{ font-size:15px; font-weight:600; letter-spacing:.5px; }
+.brand-sub{ font-size:11.5px; color:rgba(255,255,255,.62); margin-top:1px; }
+.topbar-right{ display:flex; align-items:center; gap:12px; }
+.back-link{ display:inline-flex; align-items:center; gap:7px; color:rgba(255,255,255,.9);
+  font-size:13px; padding:8px 14px; border-radius:9px; border:1px solid rgba(255,255,255,.16);
+  background:rgba(255,255,255,.05); transition:.2s var(--ease); }
+.back-link:hover{ background:rgba(255,255,255,.14); }
+.back-link svg{ width:14px; height:14px; }
+
+/* ---------- 页面头 ---------- */
+.stage-head{ max-width:1280px; margin:0 auto; padding:36px 28px 20px; }
+.kicker{ font-size:11px; font-weight:700; letter-spacing:2.2px; color:var(--blue); text-transform:uppercase; }
+.stage-title{ font-size:30px; font-weight:700; margin-top:8px; letter-spacing:.5px; }
+.stage-sub{ color:var(--text-2); font-size:14px; margin-top:8px; max-width:760px; }
+.stage-tags{ display:flex; gap:8px; flex-wrap:wrap; margin-top:16px; }
+.tag-pill{ font-size:11.5px; padding:5px 11px; border-radius:100px; background:#fff;
+  border:1px solid var(--border); color:var(--text-2); }
+.tag-pill b{ color:var(--blue); font-weight:600; }
+
+/* ---------- 主体：手机演示 + 侧栏 ---------- */
+.stage{ max-width:1280px; margin:0 auto; padding:0 28px 60px;
+  display:grid; grid-template-columns:1fr 400px 1fr; gap:32px; align-items:start; }
+@media(max-width:1100px){ .stage{ grid-template-columns:1fr; max-width:460px; } .side{ display:none; } }
+
+.side{ padding-top:40px; font-size:13px; color:var(--text-2); }
+.side h3{ font-size:13px; color:var(--text); margin-bottom:14px; font-weight:600; }
+.side-block{ background:#fff; border:1px solid var(--border); border-radius:var(--radius);
+  padding:18px; margin-bottom:16px; box-shadow:var(--shadow-sm); }
+.side-block p{ font-size:12.5px; line-height:1.75; }
+.side-step{ display:flex; gap:10px; align-items:flex-start; margin-top:12px; }
+.side-step i{ width:22px; height:22px; flex-shrink:0; border-radius:50%; background:var(--blue-50);
+  color:var(--blue); font-style:normal; font-size:11px; font-weight:700; display:flex;
+  align-items:center; justify-content:center; }
+
+/* ---------- 手机框 ---------- */
+.phone-wrap{ display:flex; flex-direction:column; align-items:center; }
+.phone{ width:390px; max-width:100%; background:#0E2A47; border-radius:44px; padding:9px;
+  box-shadow:0 2px 4px rgba(0,0,0,.18),0 30px 70px rgba(14,42,71,.28); position:relative; }
+.phone-bar{ height:26px; display:flex; align-items:center; justify-content:space-between;
+  padding:0 18px; color:rgba(255,255,255,.75); font-size:11px; font-weight:600; }
+.notch{ position:absolute; top:9px; left:50%; transform:translateX(-50%); width:110px; height:20px;
+  background:#0E2A47; border-radius:0 0 14px 14px; z-index:2; }
+.screen{ width:100%; height:720px; max-height:76vh; background:var(--bg); border-radius:36px;
+  overflow-y:auto; overflow-x:hidden; position:relative; scrollbar-width:thin; }
+.screen::-webkit-scrollbar{ width:4px; }
+.screen::-webkit-scrollbar-thumb{ background:var(--border-2); border-radius:4px; }
+.phone-foot{ display:flex; gap:8px; margin-top:16px; flex-wrap:wrap; justify-content:center; }
+.demo-btn{ font-size:11.5px; padding:7px 12px; border-radius:8px; border:1px solid var(--border-2);
+  background:#fff; color:var(--text-2); transition:.2s var(--ease); }
+.demo-btn:hover{ border-color:var(--blue); color:var(--blue); }
+.demo-btn.on{ background:var(--blue); color:#fff; border-color:var(--blue); }
+
+/* ---------- 应用内通用 ---------- */
+.app-hint{ font-size:10.5px; text-align:center; color:var(--text-3); padding:8px; }
+.app-page{ min-height:100%; padding-bottom:24px; }
+.hero{ background:linear-gradient(135deg,#1B4A8B,#123A6B); color:#fff; padding:30px 22px 22px;
+  position:relative; overflow:hidden; border-radius:0 0 26px 26px; }
+.hero-glow{ position:absolute; width:220px; height:220px; border-radius:50%; right:-70px; top:-90px;
+  background:radial-gradient(circle,rgba(120,190,255,.28),transparent 70%); }
+.hero-badge{ display:inline-block; font-size:10.5px; padding:4px 10px; border-radius:100px;
+  background:rgba(255,255,255,.16); letter-spacing:.5px; }
+.hero-title{ font-size:26px; font-weight:700; margin-top:12px; }
+.hero-sub{ font-size:12.5px; color:rgba(255,255,255,.78); margin-top:6px; }
+.hero-metrics{ display:flex; gap:16px; margin-top:20px; }
+.metric-num{ font-size:20px; font-weight:700; display:block; }
+.metric-label{ font-size:10.5px; color:rgba(255,255,255,.7); }
+.metric-sep{ width:1px; background:rgba(255,255,255,.2); }
+.body{ padding:16px; }
+.card{ background:#fff; border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:var(--shadow-sm);
+  border:1px solid rgba(229,233,241,.7); }
+.card-t{ font-size:14px; font-weight:600; margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+.step-no{ width:20px; height:20px; border-radius:6px; background:var(--blue); color:#fff;
+  font-size:11px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
+.muted{ color:var(--text-3); font-size:11.5px; }
+.req{ color:var(--c-red); margin-left:2px; }
+.opt{ color:var(--text-3); font-size:10.5px; margin-left:6px; font-weight:400; }
+.mono{ font-family:'Inter',monospace; letter-spacing:.3px; }
+.tag{ font-size:10.5px; padding:3px 9px; border-radius:100px; font-weight:600; white-space:nowrap; }
+.tag-submitted{ background:#FFF4E5; color:#B25E09; }
+.tag-accepted{ background:#E8F1FE; color:#1B4A8B; }
+.tag-converted{ background:#E7F6EC; color:#15803D; }
+.tag-rejected{ background:#FDECEA; color:#B42318; }
+.tag-closed{ background:#EEF1F5; color:#66758A; }
+.btn{ width:100%; border:none; border-radius:10px; padding:13px; font-size:14px; font-weight:600;
+  display:flex; align-items:center; justify-content:center; gap:8px; transition:.2s var(--ease); }
+.btn-primary{ background:linear-gradient(135deg,#2E6FC7,#1B4A8B); color:#fff;
+  box-shadow:0 5px 14px rgba(27,74,139,.24); }
+.btn-primary:active{ transform:scale(.985); }
+.btn-primary:disabled{ background:#C3CEDD; box-shadow:none; cursor:not-allowed; }
+.btn-ghost{ background:#fff; color:var(--blue); border:1px solid var(--blue-100); }
+.btn:disabled{ opacity:.7; }
+.divider{ height:1px; background:var(--border); margin:14px 0; }
+.row{ display:flex; align-items:center; justify-content:space-between; }
+.kv{ display:flex; justify-content:space-between; gap:12px; font-size:12.5px; margin-top:11px; }
+.kv-k{ color:var(--text-3); flex-shrink:0; }
+.kv-v{ color:var(--text); text-align:right; word-break:break-all; }
+.kv-desc{ margin-top:12px; }
+.desc-body{ font-size:12.5px; color:var(--text); background:var(--bg-soft); padding:11px;
+  border-radius:9px; margin-top:7px; line-height:1.7; }
+
+/* 首页 */
+.station-card{ background:#fff; border-radius:14px; padding:15px; box-shadow:var(--shadow-sm);
+  margin-bottom:14px; border-left:3px solid var(--blue); }
+.station-label{ font-size:11px; color:var(--text-3); display:flex; align-items:center; gap:6px; }
+.dot{ width:7px; height:7px; border-radius:50%; background:var(--c-green); }
+.station-name{ font-size:15px; font-weight:600; margin-top:7px; }
+.station-addr{ font-size:11px; color:var(--text-2); margin-top:3px; }
+.ongoing{ background:linear-gradient(135deg,#F0F7FF,#E4EEFB); border:1px solid var(--blue-100);
+  border-radius:14px; padding:15px; margin-bottom:14px; }
+.ongoing-h{ display:flex; justify-content:space-between; align-items:center; font-size:12.5px; font-weight:600; }
+.pulse{ width:7px; height:7px; border-radius:50%; background:var(--blue-2); display:inline-block; margin-right:6px;
+  animation:pulse 1.8s infinite; }
+@keyframes pulse{ 0%,100%{opacity:1} 50%{opacity:.35} }
+.ongoing-no{ font-size:13px; font-weight:600; color:var(--blue); margin-top:10px; }
+.ongoing-d{ font-size:11.5px; color:var(--text-2); margin-top:5px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.flow{ display:flex; align-items:center; gap:4px; margin-bottom:16px; }
+.flow-i{ flex:1; text-align:center; }
+.flow-n{ width:26px; height:26px; border-radius:50%; background:var(--blue-50); color:var(--blue);
+  font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; margin:0 auto 5px; }
+.flow-t{ font-size:10px; color:var(--text-2); }
+.flow-l{ width:12px; height:1px; background:var(--border-2); margin-top:-16px; }
+.menu-row{ display:flex; align-items:center; gap:11px; padding:13px 2px; border-bottom:1px solid var(--bg-soft); }
+.menu-row:last-child{ border-bottom:none; }
+.menu-ico{ width:30px; height:30px; border-radius:9px; background:var(--blue-50);
+  display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.menu-ico svg{ width:16px; height:16px; stroke:var(--blue); }
+.menu-t{ font-size:13px; flex:1; }
+.menu-t.accent{ color:var(--blue); font-weight:600; }
+.arrow{ color:var(--text-3); font-size:17px; }
+.hint-row{ display:flex; align-items:center; gap:7px; font-size:10.5px; color:var(--text-3);
+  margin-top:12px; justify-content:center; }
+
+/* 登录 */
+.verify-hero{ background:linear-gradient(135deg,#1B4A8B,#123A6B); color:#fff; padding:34px 22px 26px;
+  text-align:center; border-radius:0 0 26px 26px; position:relative; overflow:hidden; }
+.shield{ width:48px; height:48px; border-radius:14px; background:rgba(255,255,255,.16);
+  display:flex; align-items:center; justify-content:center; margin:0 auto 14px; }
+.shield svg{ width:26px; height:26px; stroke:#fff; }
+.verify-title{ font-size:20px; font-weight:600; }
+.verify-sub{ font-size:11.5px; color:rgba(255,255,255,.75); margin-top:6px; }
+.intro{ display:flex; gap:11px; background:var(--blue-50); border-radius:11px; padding:13px; margin-bottom:16px; }
+.intro-ico{ width:34px; height:34px; border-radius:10px; background:#fff; display:flex;
+  align-items:center; justify-content:center; flex-shrink:0; }
+.intro-ico svg{ width:18px; height:18px; stroke:var(--blue); }
+.intro-t{ font-size:12.5px; font-weight:600; }
+.intro-d{ font-size:11px; color:var(--text-2); margin-top:3px; line-height:1.6; }
+.agree{ display:flex; align-items:flex-start; gap:8px; margin:16px 0; font-size:11.5px; color:var(--text-2); }
+.agree input{ width:15px; height:15px; accent-color:var(--blue); margin-top:2px; flex-shrink:0; }
+.agree a{ color:var(--blue); }
+.assure{ margin-top:14px; }
+.assure-i{ display:flex; align-items:center; gap:8px; font-size:11px; color:var(--text-2); margin-top:10px; }
+.check{ width:15px; height:15px; border-radius:50%; background:#E7F6EC; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center; color:#15803D; font-size:10px; }
+
+/* 报修表单 */
+.progress{ display:flex; align-items:center; margin-top:18px; }
+.prog-i{ text-align:center; flex-shrink:0; }
+.prog-d{ width:24px; height:24px; border-radius:50%; background:rgba(255,255,255,.18); color:rgba(255,255,255,.7);
+  font-size:11px; display:flex; align-items:center; justify-content:center; margin:0 auto 4px; font-weight:600; }
+.prog-i.done .prog-d{ background:rgba(255,255,255,.28); }
+.prog-i.active .prog-d{ background:#fff; color:var(--blue); }
+.prog-t{ font-size:9.5px; color:rgba(255,255,255,.6); }
+.prog-i.active .prog-t{ color:#fff; font-weight:600; }
+.prog-l{ flex:1; height:1px; background:rgba(255,255,255,.25); margin:0 3px 15px; }
+.prog-l.done{ background:rgba(255,255,255,.6); }
+.field{ margin-bottom:15px; }
+.field:last-child{ margin-bottom:0; }
+.field-l{ font-size:12.5px; font-weight:500; margin-bottom:9px; }
+.chips{ display:flex; flex-wrap:wrap; gap:7px; }
+.chip{ font-size:11.5px; padding:7px 11px; border-radius:8px; border:1px solid var(--border-2);
+  color:var(--text-2); background:#fff; transition:.18s var(--ease); }
+.chip.active{ background:linear-gradient(140deg,#1B4A8B,#123A6B); color:#fff; border-color:transparent;
+  box-shadow:0 4px 10px rgba(27,74,139,.25); }
+textarea,input[type=text]{ width:100%; border:1px solid var(--border-2); border-radius:9px; padding:11px;
+  font-size:12.5px; font-family:inherit; color:var(--text); background:#fff; resize:none; outline:none; }
+textarea:focus,input[type=text]:focus{ border-color:var(--blue); box-shadow:0 0 0 3px rgba(27,74,139,.08); }
+textarea::placeholder,input::placeholder{ color:var(--text-3); }
+textarea{ min-height:82px; }
+.counter{ font-size:10.5px; color:var(--text-3); }
+.photo-note{ font-size:11px; color:var(--text-2); background:var(--blue-50); padding:10px;
+  border-radius:9px; line-height:1.6; margin-bottom:12px; }
+.guide{ display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--bg-soft); }
+.guide:last-child{ border-bottom:none; }
+.guide-n{ width:20px; height:20px; border-radius:6px; background:var(--bg-soft); color:var(--text-2);
+  font-size:10.5px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.guide-main{ flex:1; min-width:0; }
+.guide-name{ font-size:12px; font-weight:500; }
+.guide-rule{ font-size:10.5px; color:var(--text-3); margin-top:2px; }
+.guide-add{ width:30px; height:30px; border-radius:8px; border:1px solid var(--blue-100);
+  background:var(--blue-50); color:var(--blue); font-size:18px; display:flex;
+  align-items:center; justify-content:center; flex-shrink:0; }
+.photo-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px; }
+.photo-cell{ position:relative; aspect-ratio:1; border-radius:9px; overflow:hidden; background:var(--bg-soft);
+  border:1px solid var(--border); }
+.photo-cell img,.photo-cell .ph-img{ width:100%; height:100%; object-fit:cover; display:block; }
+.ph-img{ display:flex; align-items:center; justify-content:center; font-size:10px; color:var(--text-3);
+  background:linear-gradient(135deg,#E8EEF7,#D8E3F0); }
+.photo-name{ position:absolute; bottom:0; left:0; right:0; font-size:9px; color:#fff;
+  background:rgba(14,42,71,.7); padding:3px 5px; text-align:center; }
+.photo-del{ position:absolute; top:3px; right:3px; width:18px; height:18px; border-radius:50%;
+  background:rgba(180,35,24,.85); color:#fff; font-size:12px; display:flex;
+  align-items:center; justify-content:center; }
+.loc-box{ border:1px solid var(--border-2); border-radius:10px; padding:12px; }
+.loc-head{ display:flex; align-items:center; gap:9px; }
+.loc-pin{ width:18px; height:18px; flex-shrink:0;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231B4A8B' stroke-width='2'%3E%3Cpath d='M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z'/%3E%3Ccircle cx='12' cy='10' r='3'/%3E%3C/svg%3E") center/contain no-repeat; }
+.loc-text{ flex:1; font-size:12px; }
+.loc-clear{ font-size:11px; color:var(--blue); }
+.loc-btn{ margin-top:12px; width:100%; padding:10px; border-radius:9px; border:1px solid var(--blue-100);
+  background:var(--blue-50); color:var(--blue); font-size:12.5px; font-weight:600; }
+.loc-tip{ font-size:10px; color:var(--text-3); text-align:center; margin-top:8px; }
+.err{ font-size:11px; color:var(--c-red); margin-top:6px; }
+
+/* 成功页 */
+.success-hero{ background:linear-gradient(135deg,#1B4A8B,#123A6B); color:#fff; text-align:center;
+  padding:34px 22px 28px; border-radius:0 0 26px 26px; }
+.success-ring{ width:62px; height:62px; border-radius:50%; background:rgba(255,255,255,.14);
+  display:flex; align-items:center; justify-content:center; margin:0 auto 14px; }
+.success-ring svg{ width:34px; height:34px; stroke:#fff; }
+.success-title{ font-size:20px; font-weight:600; }
+.success-sub{ font-size:11.5px; color:rgba(255,255,255,.75); margin-top:6px; }
+.no-row{ display:flex; align-items:center; justify-content:space-between; background:var(--blue-50);
+  padding:12px; border-radius:10px; }
+.no-text{ font-size:15px; font-weight:700; color:var(--blue); }
+.copy{ font-size:11px; color:var(--blue); border:1px solid var(--blue-100); background:#fff;
+  padding:5px 10px; border-radius:7px; }
+.next-i{ display:flex; gap:11px; margin-top:13px; }
+.next-n{ width:22px; height:22px; border-radius:50%; background:var(--blue-50); color:var(--blue);
+  font-size:10px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.next-t{ font-size:12px; font-weight:600; }
+.next-d{ font-size:10.5px; color:var(--text-3); margin-top:2px; }
+
+/* 列表 */
+.list-head{ background:linear-gradient(135deg,#1B4A8B,#123A6B); color:#fff; padding:22px;
+  text-align:center; border-radius:0 0 22px 22px; }
+.list-head-num{ font-size:28px; font-weight:700; }
+.list-head-label{ font-size:11px; color:rgba(255,255,255,.72); }
+.item{ background:#fff; border-radius:12px; padding:14px; margin-bottom:11px; box-shadow:var(--shadow-sm);
+  border:1px solid rgba(229,233,241,.7); }
+.item-h{ display:flex; justify-content:space-between; align-items:center; }
+.item-no{ font-size:12.5px; font-weight:600; color:var(--text); }
+.item-d{ font-size:11.5px; color:var(--text-2); margin-top:9px; line-height:1.6;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.item-meta{ display:flex; gap:6px; flex-wrap:wrap; margin-top:9px; }
+.meta{ font-size:10px; color:var(--text-2); background:var(--bg-soft); padding:3px 8px; border-radius:6px; }
+.item-f{ display:flex; justify-content:space-between; align-items:center; margin-top:11px;
+  padding-top:11px; border-top:1px solid var(--bg-soft); font-size:10.5px; color:var(--text-3); }
+.dl{ font-size:10.5px; color:var(--blue); border:1px solid var(--blue-100); background:#fff;
+  padding:4px 9px; border-radius:6px; }
+.float{ position:sticky; bottom:12px; margin-top:8px; }
+.empty{ text-align:center; padding:60px 20px; color:var(--text-3); font-size:12px; }
+.empty b{ display:block; font-size:14px; color:var(--text-2); margin-bottom:6px; }
+
+/* 详情 / 后台 */
+.status-hero{ background:linear-gradient(135deg,#1B4A8B,#123A6B); color:#fff; padding:22px;
+  border-radius:0 0 22px 22px; }
+.status-no{ font-size:16px; font-weight:700; }
+.status-row{ display:flex; align-items:center; gap:10px; margin-top:10px; }
+.status-time{ font-size:10.5px; color:rgba(255,255,255,.7); }
+.status-acts{ display:flex; gap:8px; margin-top:14px; }
+.mini{ flex:1; font-size:11px; padding:8px; border-radius:8px; border:1px solid rgba(255,255,255,.24);
+  background:rgba(255,255,255,.1); color:#fff; display:flex; align-items:center; justify-content:center; gap:5px; }
+.fault-tag{ font-size:10.5px; padding:4px 8px; border-radius:6px; background:var(--blue-50);
+  color:var(--blue); display:inline-block; margin:0 5px 5px 0; }
+.timeline{ margin-top:6px; }
+.tl{ display:flex; gap:10px; position:relative; padding-bottom:14px; }
+.tl:before{ content:''; position:absolute; left:5px; top:12px; bottom:0; width:1px; background:var(--border); }
+.tl:last-child:before{ display:none; }
+.tl-dot{ width:11px; height:11px; border-radius:50%; background:var(--blue-100); border:2px solid var(--blue-2);
+  flex-shrink:0; margin-top:3px; z-index:1; }
+.tl-first .tl-dot{ background:var(--blue); }
+.tl-t{ font-size:12px; font-weight:500; }
+.tl-n{ font-size:10.5px; color:var(--text-2); margin-top:2px; }
+.tl-time{ font-size:10px; color:var(--text-3); margin-top:2px; }
+.act-grid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.act{ padding:11px; border-radius:9px; border:1px solid var(--border-2); background:#fff;
+  font-size:12px; font-weight:500; color:var(--text); }
+.act.pri{ background:var(--blue); color:#fff; border-color:var(--blue); }
+.act.warn{ color:var(--c-red); border-color:#F3C6C1; }
+.act:disabled{ opacity:.45; cursor:not-allowed; }
+.tabs{ display:flex; gap:6px; overflow-x:auto; padding:2px 0 12px; }
+.tab{ font-size:11.5px; padding:6px 12px; border-radius:100px; background:#fff; border:1px solid var(--border);
+  color:var(--text-2); white-space:nowrap; }
+.tab.on{ background:var(--blue); color:#fff; border-color:var(--blue); }
+.search{ display:flex; gap:7px; margin-bottom:12px; }
+.search input{ flex:1; }
+.search button{ padding:0 14px; border-radius:9px; border:none; background:var(--blue); color:#fff; font-size:12px; }
+.stats{ display:flex; }
+.stat{ flex:1; text-align:center; }
+.stat-n{ font-size:19px; font-weight:700; display:block; }
+.stat-l{ font-size:10px; color:rgba(255,255,255,.7); }
+.stat-s{ width:1px; background:rgba(255,255,255,.2); }
+
+/* 弹层 */
+.mask{ position:absolute; inset:0; background:rgba(14,42,71,.45); z-index:20; display:flex;
+  align-items:flex-end; opacity:0; pointer-events:none; transition:.25s var(--ease); }
+.mask.on{ opacity:1; pointer-events:auto; }
+.sheet{ width:100%; background:#fff; border-radius:20px 20px 0 0; padding:20px; max-height:80%; overflow-y:auto;
+  transform:translateY(20px); transition:.25s var(--ease); }
+.mask.on .sheet{ transform:none; }
+.sheet-t{ font-size:14px; font-weight:600; margin-bottom:6px; }
+.loc-opt{ display:flex; align-items:center; gap:10px; padding:12px; border:1px solid var(--border);
+  border-radius:10px; margin-top:9px; font-size:12px; }
+.loc-opt:active{ background:var(--blue-50); }
+.toast{ position:absolute; left:50%; top:44%; transform:translate(-50%,-50%) scale(.95);
+  background:rgba(14,42,71,.9); color:#fff; font-size:12px; padding:11px 18px; border-radius:10px;
+  z-index:30; opacity:0; pointer-events:none; transition:.2s var(--ease); max-width:80%; text-align:center; }
+.toast.on{ opacity:1; transform:translate(-50%,-50%) scale(1); }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-chip"><img class="brand-logo" src="../assets/logo.png" alt="宁家服务"></div>
+      <span class="brand-divider"></span>
+      <div class="brand-text">
+        <div class="brand-name">客户报修系统</div>
+        <div class="brand-sub">报修小程序 · 浏览器功能演示版</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <a class="back-link" href="../">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        返回工作台
+      </a>
+    </div>
+  </div>
+</header>
+
+<div class="stage-head">
+  <div class="kicker">Customer Repair · Functional Demo</div>
+  <h1 class="stage-title">客户报修系统</h1>
+  <p class="stage-sub">这是客户报修小程序的完整功能演示：在右侧手机里走一遍「一键登录 → 填写报修 → 上传照片 → 地图选点 → 提交 → 后台受理 → 转工单 → 客户查看进度」的全流程。所有数据保存在当前浏览器，刷新不会丢失。</p>
+  <div class="stage-tags">
+    <span class="tag-pill">报修表单 <b>3 步</b></span>
+    <span class="tag-pill">照片项 <b>4 必填 + 1 选填</b></span>
+    <span class="tag-pill">状态流转 <b>5 种</b></span>
+    <span class="tag-pill">演示数据 <b>5 条</b></span>
+  </div>
+</div>
+
+<div class="stage">
+  <aside class="side">
+    <h3>演示路线</h3>
+    <div class="side-block">
+      <div class="side-step"><i>1</i><div>点「微信一键登录」，用演示手机号登录（同时具备客户与管理员身份）</div></div>
+      <div class="side-step"><i>2</i><div>点「立即报修」，选择故障现象、填描述、上传 4 张必填照片、地图选点后提交</div></div>
+      <div class="side-step"><i>3</i><div>回首页进入「报修看板（后台）」，对新单执行「受理 → 转工单」</div></div>
+      <div class="side-step"><i>4</i><div>回到「我的报修」查看详情，可看到进度时间线已更新</div></div>
+    </div>
+    <div class="side-block">
+      <h3>说明</h3>
+      <p>手机内的「一键登录」「地图选点」为浏览器演示实现，不调用微信原生接口、不产生费用。真实小程序中这两步分别走微信授权和腾讯地图。</p>
+    </div>
+  </aside>
+
+  <div class="phone-wrap">
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="phone-bar"><span>9:41</span><span>●●● ▰</span></div>
+      <div class="screen" id="screen">
+        <div class="app-hint">正在加载…</div>
+      </div>
+    </div>
+    <div class="phone-foot">
+      <button class="demo-btn on" id="btnHome">客服视角</button>
+      <button class="demo-btn" id="btnAdmin">后台看板</button>
+      <button class="demo-btn" id="btnReset">重置演示数据</button>
+    </div>
+  </div>
+
+  <aside class="side">
+    <div class="side-block">
+      <h3>数据与状态</h3>
+      <p>报修单号按日程生成：<b>YYYYMMDD-BJ01-0001</b>。状态流转为：待受理 → 已受理 → 已转工单 → 已关闭，也可驳回。</p>
+      <p style="margin-top:10px">内置 5 条覆盖全部状态的演示单，方便直接查看各种页面形态。</p>
+    </div>
+    <div class="side-block">
+      <h3>对应小程序页面</h3>
+      <p>登录页 · 首页 · 报修表单 · 提交回执 · 我的报修 · 报修详情 · 后台看板 · 后台处置</p>
+    </div>
+  </aside>
+</div>
+
+<input type="file" id="fileInput" accept="image/*" multiple style="display:none">
+
+<script>
+(function(){
+  'use strict';
+
+  // ============ 常量 ============
+  var LS = 'nj_customer_repair_demo_v2';
+  var PHONE = '13800000001';              // 演示手机号（客户 + 管理员白名单）
+  var SERVICE_PHONE = '13910910886';
+  var STATION = '宁家服务';
+  var BRAND = '宁家服务';
+  var FAULTS = [
+    {k:'power_loss',t:'无法启动 / 无法上电'}, {k:'range_drop',t:'续航明显下降'},
+    {k:'warning_light',t:'仪表故障灯报警'}, {k:'noise',t:'异响 / 抖动'},
+    {k:'leak',t:'漏液 / 渗漏'}, {k:'accident',t:'事故 / 碰撞受损'},
+    {k:'charge_fail',t:'无法充电'}, {k:'overheat',t:'温度异常 / 过热'}, {k:'other',t:'其他'}
+  ];
+  var PHOTO_ITEMS = [
+    {id:'overall',name:'车辆整体照',required:true,rule:'正对车头拍摄，车牌完整清晰可见'},
+    {id:'dashboard',name:'里程照片',required:true,rule:'拍到仪表盘里程数，数字清晰可读'},
+    {id:'battery_plate',name:'电池铭牌照',required:true,rule:'电池号需完整清晰可识别'},
+    {id:'vin_plate',name:'车架号铭牌照',required:true,rule:'17 位车架号 VIN 完整清晰'},
+    {id:'fault_photos',name:'故障照片',required:false,rule:'可多拍：故障点、诊断仪故障码、整车全貌'}
+  ];
+  var STATUS = {
+    submitted:{t:'待受理',c:'tag-submitted'}, accepted:{t:'已受理',c:'tag-accepted'},
+    converted:{t:'已转工单',c:'tag-converted'}, rejected:{t:'已驳回',c:'tag-rejected'},
+    closed:{t:'已关闭',c:'tag-closed'}
+  };
+  var NEXT = { submitted:['accepted','rejected','closed'], accepted:['converted','rejected','closed'],
+    converted:['closed'], rejected:['closed'], closed:[] };
+  var LOCATIONS = [
+    '北京市大兴区科创二街6号院', '北京市朝阳区望京SOHO', '北京市海淀区中关村大街1号',
+    '北京市通州区亦庄经济开发区', '北京市丰台区南三环东路88号'
+  ];
+
+  // ============ 工具 ============
+  var screen = document.getElementById('screen');
+  var $ = function(s,p){ return (p||document).querySelector(s); };
+  var $$ = function(s,p){ return Array.prototype.slice.call((p||document).querySelectorAll(s)); };
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(m){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]; }); }
+  function pad(n){ return String(n).padStart(2,'0'); }
+  function dateStr(ts){ var d=new Date(ts); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes()); }
+  function relative(ts){ var m=Math.floor((Date.now()-ts)/60000);
+    if(m<1)return'刚刚'; if(m<60)return m+' 分钟前'; var h=Math.floor(m/60);
+    if(h<24)return h+' 小时前'; var d=Math.floor(h/24); if(d<30)return d+' 天前'; return dateStr(ts); }
+  function maskPhone(p){ return p? p.slice(0,3)+'****'+p.slice(-4):''; }
+  function requestNo(ts,seq){ var d=new Date(ts+8*3600*1000);
+    return ''+d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())+'-BJ01-'+String(seq).padStart(4,'0'); }
+  function faultLabel(k){ var f=FAULTS.filter(function(x){return x.k===k;})[0]; return f?f.t:k; }
+  function toast(msg){ var t=$('.toast',screen); if(!t){ t=document.createElement('div');t.className='toast';screen.appendChild(t); }
+    t.textContent=msg; t.classList.add('on'); clearTimeout(t._t); t._t=setTimeout(function(){t.classList.remove('on');},1800); }
+
+  // ============ 数据层 ============
+  var S = { loggedIn:false, view:'home', reqs:[], seq:6, draft:null, filter:'all', keyword:'', currentNo:'', photos:[] };
+
+  function daysAgo(days,hour,min){ var d=new Date(); d.setDate(d.getDate()-days); d.setHours(hour,min,0,0); return d.getTime(); }
+  function seedPhoto(type,seq,ts){ return {name:type+'_'+seq,type:type,ts:ts,data:null}; }
+  function seed(){
+    var t1=daysAgo(0,9,24),t2=daysAgo(1,15,8),t3=daysAgo(3,11,42),t4=daysAgo(5,16,30),t5=daysAgo(9,10,5);
+    var base={phone:PHONE,contactName:'张伟',contactPhone:PHONE,plateNo:'京AD12345',vehicleModel:'比亚迪 汉 EV',stationName:STATION};
+    function mk(o){ return Object.assign({},base,o); }
+    var list=[
+      mk({_id:'r1',requestNo:requestNo(t1,1),createdAt:t1,status:'submitted',
+        faultCategories:['range_drop','warning_light'],
+        faultDesc:'近一周续航从 500 公里掉到 380 公里左右，仪表盘出现电池故障灯，充电时偶尔报错。',
+        photos:[seedPhoto('overall',1,t1),seedPhoto('dashboard',2,t1),seedPhoto('battery_plate',3,t1)],
+        location:'北京市亦庄经济技术开发区科创二街6号院',locAt:t1-120000,
+        log:[{to:'submitted',at:t1,note:'客户提交报修'}]}),
+      mk({_id:'r2',requestNo:requestNo(t2,2),createdAt:t2,status:'accepted',
+        faultCategories:['charge_fail'],
+        faultDesc:'使用家用慢充桩无法充电，插枪后车机提示充电故障，换桩后仍无法充电。',
+        photos:[seedPhoto('fault_part',1,t2)],
+        location:'北京市朝阳区望京SOHO',locAt:t2-180000,
+        log:[{to:'accepted',at:t2+3600000,note:'服务站已受理'},{to:'submitted',at:t2,note:'客户提交报修'}]}),
+      mk({_id:'r3',requestNo:requestNo(t3,1),createdAt:t3,status:'converted',
+        faultCategories:['noise','overheat'],
+        faultDesc:'行驶中电池包区域有金属敲击异响，快充后电池温度偏高，仪表提示温度异常。',
+        photos:[seedPhoto('overall',1,t3),seedPhoto('vin_plate',2,t3)],
+        location:'北京市海淀区中关村大街1号',locAt:t3-90000,workOrderNo:'WO-2026-1101',
+        log:[{to:'converted',at:t3+86400000,note:'已转正式工单 WO-2026-1101'},
+             {to:'accepted',at:t3+7200000,note:'服务站已受理'},{to:'submitted',at:t3,note:'客户提交报修'}]}),
+      mk({_id:'r4',requestNo:requestNo(t4,3),createdAt:t4,status:'rejected',
+        faultCategories:['other'],
+        faultDesc:'想咨询一下电池质保政策，顺便看看能不能做个免费检测。',
+        photos:[], location:'',locAt:0,auditNote:'该诉求为质保政策咨询，非故障报修，请拨打客服电话咨询。',
+        log:[{to:'rejected',at:t4+5400000,note:'非故障报修，已驳回并说明'},
+             {to:'submitted',at:t4,note:'客户提交报修'}]}),
+      mk({_id:'r5',requestNo:requestNo(t5,1),createdAt:t5,status:'closed',
+        faultCategories:['leak'],
+        faultDesc:'车底电池包护板位置有少量液体渗出，不确定是冷却液还是雨水残留。',
+        photos:[seedPhoto('fault_part',1,t5)],
+        location:'北京市丰台区南三环东路88号',locAt:t5-60000,
+        log:[{to:'closed',at:t5+172800000,note:'已现场检测并关闭'},
+             {to:'converted',at:t5+86400000,note:'已转工单'},{to:'submitted',at:t5,note:'客户提交报修'}]})
+    ];
+    S.reqs=list; S.seq=6; save();
+  }
+  function load(){ try{ var raw=localStorage.getItem(LS); if(!raw){seed();return;}
+    var o=JSON.parse(raw); if(!o||!Array.isArray(o.reqs)){seed();return;}
+    S.reqs=o.reqs; S.seq=o.seq||6; S.loggedIn=!!o.loggedIn;
+  }catch(e){ seed(); } }
+  function save(){ try{ localStorage.setItem(LS,JSON.stringify({reqs:S.reqs,seq:S.seq,loggedIn:S.loggedIn})); }catch(e){} }
+  function find(no){ return S.reqs.filter(function(r){return r.requestNo===no;})[0]; }
+
+  // ============ 图标 ============
+  function ico(p){ return '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>'; }
+  var I={ list:ico('<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>'),
+    phone:ico('<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2z"/>'),
+    dash:ico('<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>'),
+    out:ico('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>'),
+    shield:ico('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'),
+    wx:ico('<path d="M7 8a5 5 0 0 1 10 0"/><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 12v4"/>'),
+    check:ico('<path d="M20 6L9 17l-5-5"/>')
+  };
+
+  // ============ 页面渲染 ============
+  var VIEWS={home:view_home,verify:view_verify,report:view_report,success:view_success,
+    my:view_my,detail:view_detail,admin:view_admin,adminDetail:view_adminDetail};
+  function render(){
+    var f=VIEWS[S.view] || view_home;
+    screen.innerHTML=f();
+    screen.scrollTop=0;
+    bind();
+  }
+  function go(v,no){ S.view=v; if(no)S.currentNo=no; render(); }
+
+  function view_verify(){
+    return '<div class="app-page"><div class="verify-hero"><div class="shield">'+I.shield+'</div>'+
+      '<div class="verify-title">手机号验证</div><div class="verify-sub">一键授权即可提交报修，服务站将主动联系您</div></div>'+
+      '<div class="body"><div class="intro"><div class="intro-ico">'+I.wx+'</div><div>'+
+      '<div class="intro-t">微信授权手机号（演示）</div>'+
+      '<div class="intro-d">点击一键登录，将使用演示手机号 '+maskPhone(PHONE)+' 登录，无需验证码。</div></div></div>'+
+      '<div class="card"><div class="agree"><input type="checkbox" id="agree"><label for="agree">我已阅读并同意《服务条款与隐私说明》</label></div>'+
+      '<button class="btn btn-primary" id="loginBtn">微信一键登录</button>'+
+      '<div class="assure"><div class="assure-i"><span class="check">✓</span>手机号由微信验证，无需短信验证码</div>'+
+      '<div class="assure-i"><span class="check">✓</span>授权→登录一步完成，不产生短信费用</div>'+
+      '<div class="assure-i"><span class="check">✓</span>手机号仅用于服务站与您联系</div></div></div>'+
+      '</div></div>';
+  }
+
+  function view_home(){
+    var ongoing=S.reqs.filter(function(r){return ['submitted','accepted','converted'].indexOf(r.status)>=0;})[0];
+    var last=S.reqs.slice().sort(function(a,b){return b.createdAt-a.createdAt;})[0];
+    return '<div class="app-page"><div class="hero"><div class="hero-glow"></div>'+
+      '<div class="hero-badge">动力电池维修服务</div><div class="hero-title">'+BRAND+'</div>'+
+      '<div class="hero-sub">在线报修 · 上门服务 · 全程可追溯</div>'+
+      '<div class="hero-metrics"><div><span class="metric-num">4</span><span class="metric-label">步完成报修</span></div>'+
+      '<div class="metric-sep"></div><div><span class="metric-num">60s</span><span class="metric-label">平均填写时长</span></div>'+
+      '<div class="metric-sep"></div><div><span class="metric-num">1v1</span><span class="metric-label">专属服务对接</span></div></div></div>'+
+      '<div class="body">'+
+      '<div class="station-card"><div class="station-label"><span class="dot"></span>报修网点</div>'+
+      '<div class="station-name">'+STATION+'</div><div class="station-addr">报修将由'+STATION+'统一受理</div></div>'+
+      (ongoing?'<div class="ongoing" data-go="detail" data-no="'+ongoing.requestNo+'"><div class="ongoing-h">'+
+        '<span><span class="pulse"></span>进行中的报修</span><span class="tag '+STATUS[ongoing.status].c+'">'+STATUS[ongoing.status].t+'</span></div>'+
+        '<div class="ongoing-no mono">'+ongoing.requestNo+'</div><div class="ongoing-d">'+esc(ongoing.faultDesc)+'</div></div>':'')+
+      '<div class="card"><div class="card-t">开始报修</div><div class="flow">'+
+        '<div class="flow-i"><div class="flow-n">1</div><div class="flow-t">描述故障</div></div><div class="flow-l"></div>'+
+        '<div class="flow-i"><div class="flow-n">2</div><div class="flow-t">上传照片</div></div><div class="flow-l"></div>'+
+        '<div class="flow-i"><div class="flow-n">3</div><div class="flow-t">选择位置</div></div><div class="flow-l"></div>'+
+        '<div class="flow-i"><div class="flow-n">4</div><div class="flow-t">提交报修</div></div></div>'+
+        '<button class="btn btn-primary" data-go="report">立即报修</button>'+
+        '<div class="hint-row">进度可在「我的报修」中随时查看</div></div>'+
+      (last?'<div class="card" data-go="detail" data-no="'+last.requestNo+'"><div class="row"><span class="muted">最近提交</span>'+
+        '<span class="muted">'+relative(last.createdAt)+'</span></div><div class="no-text mono" style="margin-top:8px;color:var(--blue);font-size:13px">'+last.requestNo+'</div></div>':'')+
+      '<div class="card">'+
+        '<div class="menu-row" data-go="my"><div class="menu-ico">'+I.list+'</div><span class="menu-t">我的报修记录</span><span class="arrow">›</span></div>'+
+        '<div class="menu-row" id="callService"><div class="menu-ico">'+I.phone+'</div><span class="menu-t">联系服务站</span><span class="arrow">›</span></div>'+
+        '<div class="menu-row" data-go="admin"><div class="menu-ico">'+I.dash+'</div><span class="menu-t accent">报修看板（后台）</span><span class="arrow">›</span></div>'+
+        '<div class="menu-row" id="logout"><div class="menu-ico">'+I.out+'</div><span class="menu-t">退出登录</span><span class="muted">'+maskPhone(PHONE)+'</span></div>'+
+      '</div><div class="hint-row">如遇紧急情况，请直接拨打服务站电话 '+SERVICE_PHONE+'</div>'+
+      '</div></div>';
+  }
+
+  function view_report(){
+    if(!S.draft) S.draft={cats:[],desc:'',photos:[],loc:''};
+    var d=S.draft;
+    var chips=FAULTS.map(function(f){ return '<button class="chip'+(d.cats.indexOf(f.k)>=0?' active':'')+
+      '" data-cat="'+f.k+'">'+f.t+'</button>'; }).join('');
+    var guide=PHOTO_ITEMS.map(function(it,i){ return '<div class="guide"><div class="guide-n">'+(i+1)+'</div>'+
+      '<div class="guide-main"><div class="guide-name">'+it.name+(it.required?'<span class="req">*</span>':'<span class="opt">选填</span>')+'</div>'+
+      '<div class="guide-rule">'+it.rule+'</div></div><button class="guide-add" data-add="'+it.id+'">+</button></div>'; }).join('');
+    var photos=S.photos.map(function(p,i){ return '<div class="photo-cell">'+
+      (p.data?'<img src="'+p.data+'" alt="">':'<div class="ph-img">示意照片</div>')+
+      '<div class="photo-name">'+esc(p.name)+'</div><button class="photo-del" data-del="'+i+'">×</button></div>'; }).join('');
+    return '<div class="app-page"><div class="hero"><div class="hero-glow"></div>'+
+      '<div class="station-bar" style="font-size:11.5px;display:flex;align-items:center;gap:7px">'+
+      '<span class="pulse"></span>'+STATION+' · 在线报修</div>'+
+      '<div class="progress"><div class="prog-i done"><div class="prog-d">✓</div><div class="prog-t">身份验证</div></div>'+
+      '<div class="prog-l done"></div><div class="prog-i active"><div class="prog-d">2</div><div class="prog-t">填写信息</div></div>'+
+      '<div class="prog-l"></div><div class="prog-i"><div class="prog-d">3</div><div class="prog-t">完成提交</div></div></div></div>'+
+      '<div class="body">'+
+      '<div class="card"><div class="card-t"><span class="step-no">1</span>故障情况</div>'+
+      '<div class="field"><div class="field-l">故障现象<span class="req">*</span><span class="opt">可多选</span></div><div class="chips">'+chips+'</div><div class="err" id="eCats"></div></div>'+
+      '<div class="field"><div class="field-l">故障描述<span class="req">*</span></div>'+
+      '<textarea id="desc" maxlength="500" placeholder="请描述故障发生的时间、场景与具体表现">'+esc(d.desc)+'</textarea>'+
+      '<div class="row" style="margin-top:8px"><span class="muted">描述越详细，服务站越能提前准备</span><span class="counter" id="cnt">'+d.desc.length+'/500</span></div>'+
+      '<div class="err" id="eDesc"></div></div></div>'+
+      '<div class="card"><div class="card-t"><span class="step-no">2</span>故障照片</div>'+
+      '<div class="photo-note">前四项为必填；电池号、车架号请直接拍铭牌照上传。故障照片可多拍（故障点、诊断仪故障码、整车全貌）。</div>'+
+      guide+'<div class="err" id="ePhotos"></div>'+
+      (photos?'<div class="divider"></div><div class="muted" style="margin-bottom:6px">已选 '+S.photos.length+' 张</div><div class="photo-grid">'+photos+'</div>':'')+
+      '</div>'+
+      '<div class="card"><div class="card-t"><span class="step-no">3</span>车辆位置<span class="req">*</span></div>'+
+      '<div class="loc-box"><div class="loc-head"><span class="loc-pin"></span>'+
+      '<span class="loc-text">'+(d.loc?'<span>'+esc(d.loc)+'</span>':'<span class="muted">点击「地图选点」选择车辆位置</span>')+'</span>'+
+      (d.loc?'<span class="loc-clear" id="clearLoc">清除</span>':'')+'</div>'+
+      '<button class="loc-btn" id="chooseLoc">'+(d.loc?'重新选点':'地图选点')+'</button>'+
+      '<div class="loc-tip">打开地图后可拖动标记微调位置</div></div><div class="err" id="eLoc"></div></div>'+
+      '<button class="btn btn-primary" id="submitBtn">提交报修</button>'+
+      '<div class="hint-row">提交后服务站将尽快与您联系</div>'+
+      '</div>'+sheetHTML()+'</div>';
+  }
+  function sheetHTML(){ return '<div class="mask" id="mask"><div class="sheet"><div class="sheet-t">地图选点</div>'+
+    '<div class="muted">演示环境：选择一个位置作为车辆位置</div>'+
+    LOCATIONS.map(function(l){return '<div class="loc-opt" data-loc="'+esc(l)+'"><span class="loc-pin"></span>'+esc(l)+'</div>';}).join('')+
+    '<button class="btn btn-ghost" id="closeSheet" style="margin-top:14px">取消</button></div></div>'; }
+
+  function view_success(){
+    var r=find(S.currentNo);
+    if(!r) return view_home();
+    return '<div class="app-page"><div class="success-hero"><div class="success-ring">'+I.check+'</div>'+
+      '<div class="success-title">报修已提交</div><div class="success-sub">服务站将尽快与您联系，请保持手机畅通</div></div>'+
+      '<div class="body"><div class="card"><div class="row"><span class="muted">报修单号</span><span class="tag '+STATUS[r.status].c+'">'+STATUS[r.status].t+'</span></div>'+
+      '<div class="no-row" style="margin-top:10px"><span class="no-text">'+r.requestNo+'</span><button class="copy" data-copy="'+r.requestNo+'">复制</button></div>'+
+      '<div class="divider"></div><div class="kv"><span class="kv-k">报修网点</span><span class="kv-v">'+r.stationName+'</span></div>'+
+      '<div class="kv"><span class="kv-k">提交时间</span><span class="kv-v">'+dateStr(r.createdAt)+'</span></div>'+
+      '<div class="kv"><span class="kv-k">车牌号</span><span class="kv-v">'+esc(r.plateNo)+'</span></div>'+
+      '<div class="kv"><span class="kv-k">已传照片</span><span class="kv-v">'+r.photos.length+' 张</span></div>'+
+      '<div class="kv-desc"><span class="kv-k">故障描述</span><div class="desc-body">'+esc(r.faultDesc)+'</div></div></div>'+
+      '<div class="card"><div class="card-t">接下来</div>'+
+      '<div class="next-i"><div class="next-n">1</div><div><div class="next-t">核实与联系</div><div class="next-d">服务站核实信息，与您确认上门时间</div></div></div>'+
+      '<div class="next-i"><div class="next-n">2</div><div><div class="next-t">判定与报价</div><div class="next-d">判定保修范围并出具报价</div></div></div>'+
+      '<div class="next-i"><div class="next-n">3</div><div><div class="next-t">安排维修</div><div class="next-d">安排维修，全程拍照留痕</div></div></div></div>'+
+      '<button class="btn btn-primary" data-go="detail" data-no="'+r.requestNo+'">查看报修详情</button>'+
+      '<button class="btn btn-ghost" data-go="home" style="margin-top:10px">返回首页</button>'+
+      '</div></div>';
+  }
+
+  function itemHTML(r,admin){
+    return '<div class="item" data-go="'+(admin?'adminDetail':'detail')+'" data-no="'+r.requestNo+'">'+
+      '<div class="item-h"><span class="item-no mono">'+r.requestNo+'</span><span class="tag '+STATUS[r.status].c+'">'+STATUS[r.status].t+'</span></div>'+
+      '<div class="item-d">'+esc(r.faultDesc)+'</div>'+
+      (r.faultCategories&&r.faultCategories.length?'<div class="item-meta">'+r.faultCategories.map(function(k){return '<span class="fault-tag">'+esc(faultLabel(k))+'</span>';}).join('')+'</div>':'')+
+      '<div class="item-meta">'+(r.plateNo?'<span class="meta">'+esc(r.plateNo)+'</span>':'')+
+      (r.photos.length?'<span class="meta">'+r.photos.length+' 张照片</span>':'')+
+      (admin?'<span class="meta">'+maskPhone(r.contactPhone)+'</span>':'')+'</div>'+
+      (r.location?'<div class="item-meta"><span class="meta">📍 '+esc(r.location)+'</span></div>':'')+
+      '<div class="item-f"><span>'+esc(r.stationName)+' · '+relative(r.createdAt)+'</span>'+
+      (admin?'':(r.photos.length?'<button class="dl" data-dl="'+r.requestNo+'">下载照片</button>':''))+'</div></div>';
+  }
+  function view_my(){
+    var list=S.reqs.slice().sort(function(a,b){return b.createdAt-a.createdAt;});
+    return '<div class="app-page"><div class="list-head"><div class="list-head-num">'+list.length+'</div>'+
+      '<div class="list-head-label">条报修记录</div></div><div class="body">'+
+      (list.length?list.map(function(r){return itemHTML(r,false);}).join(''):
+        '<div class="empty"><b>暂无报修记录</b>遇到电池问题？点击下方按钮提交报修</div>')+
+      '<div class="float"><button class="btn btn-primary" data-go="report">新建报修</button></div></div></div>';
+  }
+
+  function detailHTML(r,admin){
+    var cats=(r.faultCategories||[]).map(function(k){return '<span class="fault-tag">'+esc(faultLabel(k))+'</span>';}).join('');
+    var photos=r.photos.map(function(p){ return '<div class="photo-cell">'+
+      (p.data?'<img src="'+p.data+'">':'<div class="ph-img">示意照片</div>')+
+      '<div class="photo-name">'+esc(p.name)+'</div></div>'; }).join('');
+    var tl=(r.log||[]).map(function(x,i){return '<div class="tl'+(i===0?' tl-first':'')+'"><div class="tl-dot"></div>'+
+      '<div><div class="tl-t">'+(STATUS[x.to]?STATUS[x.to].t:x.to)+'</div>'+
+      (x.note?'<div class="tl-n">'+esc(x.note)+'</div>':'')+
+      '<div class="tl-time">'+dateStr(x.at)+'</div></div></div>';}).join('');
+    var acts='';
+    if(admin){
+      var opts=NEXT[r.status]||[];
+      acts='<div class="card"><div class="card-t">处置操作</div><div class="act-grid">'+
+        (opts.indexOf('accepted')>=0?'<button class="act pri" data-act="accepted">受理</button>':'')+
+        (opts.indexOf('converted')>=0?'<button class="act pri" data-act="converted">转工单</button>':'')+
+        (opts.indexOf('rejected')>=0?'<button class="act warn" data-act="rejected">驳回</button>':'')+
+        (opts.indexOf('closed')>=0?'<button class="act" data-act="closed">关闭</button>':'')+
+        (!opts.length?'<div class="muted">该报修单已结束，无可执行操作</div>':'')+'</div></div>';
+    }
+    return '<div class="app-page"><div class="status-hero"><div class="status-no">'+r.requestNo+'</div>'+
+      '<div class="status-row"><span class="tag '+STATUS[r.status].c+'" style="background:rgba(255,255,255,.18);color:#fff">'+STATUS[r.status].t+'</span>'+
+      '<span class="status-time">提交于 '+dateStr(r.createdAt)+'</span></div>'+
+      (admin?'<div class="status-time" style="margin-top:8px">'+maskPhone(r.contactPhone)+'</div>':'')+
+      '<div class="status-acts"><button class="mini" data-copy="'+r.requestNo+'">复制单号</button>'+
+      '<button class="mini" id="callService">联系服务站</button></div></div>'+
+      '<div class="body">'+
+      (r.workOrderNo?'<div class="card"><div class="card-t">正式工单号</div><div class="no-text mono">'+r.workOrderNo+'</div></div>':'')+
+      (r.auditNote?'<div class="card"><div class="card-t">'+(admin?'处理说明':'服务站说明')+'</div>'+
+        '<div class="desc-body">'+esc(r.auditNote)+'</div></div>':'')+
+      '<div class="card"><div class="card-t">'+(admin?'客户与车辆':'车辆信息')+'</div>'+
+      (admin?'<div class="kv"><span class="kv-k">联系电话</span><span class="kv-v mono"><b>'+esc(r.contactPhone)+'</b></span></div>':'')+
+      '<div class="kv"><span class="kv-k">车牌号</span><span class="kv-v mono">'+esc(r.plateNo)+'</span></div>'+
+      '<div class="kv"><span class="kv-k">车型</span><span class="kv-v">'+esc(r.vehicleModel)+'</span></div></div>'+
+      '<div class="card"><div class="card-t">故障情况</div><div class="kv"><span class="kv-k">故障现象</span>'+
+      '<span class="kv-v" style="text-align:left">'+cats+'</span></div>'+
+      '<div class="kv-desc"><span class="kv-k">故障描述</span><div class="desc-body">'+esc(r.faultDesc)+'</div></div></div>'+
+      '<div class="card"><div class="card-t">车辆位置</div>'+
+      (r.location?'<div style="display:flex;gap:9px;align-items:flex-start"><span class="loc-pin"></span><div>'+
+        '<div style="font-size:12.5px">'+esc(r.location)+'</div><div class="muted" style="margin-top:4px">定位于 '+relative(r.locAt)+'</div></div></div>':
+        '<div class="muted">未提供位置信息</div>')+'</div>'+
+      '<div class="card"><div class="card-t">故障照片（'+r.photos.length+' 张）</div>'+
+      (r.photos.length?'<div class="photo-grid">'+photos+'</div>':'<div class="muted">未上传照片</div>')+'</div>'+
+      (tl?'<div class="card"><div class="card-t">处理进度</div><div class="timeline">'+tl+'</div></div>':'')+
+      acts+
+      (!admin?'<button class="btn btn-ghost" data-go="report">再报一单</button>':
+        '<button class="btn btn-ghost" data-go="admin">返回看板</button>')+
+      '</div></div>';
+  }
+  function view_detail(){ var r=find(S.currentNo); return r?detailHTML(r,false):view_home(); }
+  function view_adminDetail(){ var r=find(S.currentNo); return r?detailHTML(r,true):view_admin(); }
+
+  function view_admin(){
+    var counts={total:S.reqs.length,submitted:0,accepted:0,converted:0};
+    S.reqs.forEach(function(r){ if(counts[r.status]!==undefined)counts[r.status]++; });
+    var tabs=[{k:'all',t:'全部'},{k:'submitted',t:'待受理'},{k:'accepted',t:'已受理'},
+      {k:'converted',t:'已转工单'},{k:'rejected',t:'已驳回'},{k:'closed',t:'已关闭'}];
+    var tabHTML=tabs.map(function(x){return '<button class="tab'+(S.filter===x.k?' on':'')+'" data-tab="'+x.k+'">'+x.t+
+      (x.k!=='all'&&counts[x.k]?' '+counts[x.k]:'')+'</button>';}).join('');
+    var list=S.reqs.filter(function(r){
+      if(S.filter!=='all'&&r.status!==S.filter)return false;
+      if(S.keyword){ var s=(r.requestNo+r.faultDesc+r.plateNo+r.contactPhone).toLowerCase();
+        if(s.indexOf(S.keyword.toLowerCase())<0)return false; }
+      return true;
+    }).sort(function(a,b){return b.createdAt-a.createdAt;});
+    return '<div class="app-page"><div class="hero"><div class="hero-glow"></div>'+
+      '<div class="hero-title" style="font-size:20px">报修看板</div><div class="stats" style="margin-top:18px">'+
+      '<div class="stat"><span class="stat-n">'+counts.total+'</span><span class="stat-l">总计</span></div><div class="stat-s"></div>'+
+      '<div class="stat"><span class="stat-n">'+counts.submitted+'</span><span class="stat-l">待受理</span></div><div class="stat-s"></div>'+
+      '<div class="stat"><span class="stat-n">'+counts.accepted+'</span><span class="stat-l">已受理</span></div><div class="stat-s"></div>'+
+      '<div class="stat"><span class="stat-n">'+counts.converted+'</span><span class="stat-l">已转工单</span></div></div></div>'+
+      '<div class="body"><div class="tabs">'+tabHTML+'</div>'+
+      '<div class="search"><input type="text" id="kw" placeholder="搜单号 / 车牌 / 手机号" value="'+esc(S.keyword)+'"><button id="searchBtn">搜索</button></div>'+
+      (list.length?list.map(function(r){return itemHTML(r,true);}).join(''):
+        '<div class="empty"><b>暂无报修单</b>当前筛选条件下没有报修单</div>')+
+      '</div></div>';
+  }
+
+  // ============ 交互 ============
+  function bind(){
+    $$('[data-go]',screen).forEach(function(el){ el.addEventListener('click',function(e){
+      if(e.target.closest('[data-dl],[data-copy]'))return;
+      go(el.getAttribute('data-go'),el.getAttribute('data-no')||''); }); });
+    $$('[data-copy]',screen).forEach(function(el){ el.addEventListener('click',function(e){
+      e.stopPropagation(); var t=el.getAttribute('data-copy');
+      if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){toast('单号已复制');},function(){toast(t);});
+      else toast(t); }); });
+    var call=$('#callService',screen); if(call)call.addEventListener('click',function(){ toast('客服电话 '+SERVICE_PHONE); });
+    var lo=$('#logout',screen); if(lo)lo.addEventListener('click',function(){ S.loggedIn=false; save(); go('verify'); });
+
+    var lb=$('#loginBtn',screen); if(lb)lb.addEventListener('click',function(){
+      if(!$('#agree',screen).checked){ toast('请先勾选服务条款'); return; }
+      S.loggedIn=true; save(); S.draft=null; S.photos=[]; go('home'); });
+
+    $$('[data-cat]',screen).forEach(function(el){ el.addEventListener('click',function(){
+      var k=el.getAttribute('data-cat'),a=S.draft.cats,i=a.indexOf(k);
+      if(i>=0)a.splice(i,1); else a.push(k);
+      el.classList.toggle('active'); $('#eCats',screen).textContent=''; }); });
+    var desc=$('#desc',screen); if(desc)desc.addEventListener('input',function(){
+      S.draft.desc=desc.value; $('#cnt',screen).textContent=desc.value.length+'/500'; $('#eDesc',screen).textContent=''; });
+
+    $$('[data-add]',screen).forEach(function(el){ el.addEventListener('click',function(){
+      S._adding=el.getAttribute('data-add'); document.getElementById('fileInput').click(); }); });
+    $$('[data-del]',screen).forEach(function(el){ el.addEventListener('click',function(e){
+      e.stopPropagation(); S.photos.splice(+el.getAttribute('data-del'),1); render(); }); });
+
+    var cl=$('#clearLoc',screen); if(cl)cl.addEventListener('click',function(){ S.draft.loc=''; render(); });
+    var ch=$('#chooseLoc',screen); if(ch)ch.addEventListener('click',function(){ $('#mask',screen).classList.add('on'); });
+    var cs=$('#closeSheet',screen); if(cs)cs.addEventListener('click',function(){ $('#mask',screen).classList.remove('on'); });
+    $$('[data-loc]',screen).forEach(function(el){ el.addEventListener('click',function(){
+      S.draft.loc=el.getAttribute('data-loc'); $('#mask',screen).classList.remove('on');
+      render(); toast('已选择车辆位置'); }); });
+
+    var sb=$('#submitBtn',screen); if(sb)sb.addEventListener('click',submit);
+    $$('[data-tab]',screen).forEach(function(el){ el.addEventListener('click',function(){
+      S.filter=el.getAttribute('data-tab'); render(); }); });
+    var sk=$('#searchBtn',screen); if(sk)sk.addEventListener('click',function(){
+      S.keyword=$('#kw',screen).value.trim(); render(); });
+    var kw=$('#kw',screen); if(kw)kw.addEventListener('keydown',function(e){ if(e.key==='Enter'){S.keyword=kw.value.trim();render();} });
+    $$('[data-act]',screen).forEach(function(el){ el.addEventListener('click',function(){ transition(el.getAttribute('data-act')); }); });
+    $$('[data-dl]',screen).forEach(function(el){ el.addEventListener('click',function(e){ e.stopPropagation(); download(el.getAttribute('data-dl')); }); });
+  }
+
+  function submit(){
+    var d=S.draft;
+    $('#eCats',screen).textContent=d.cats.length?'':'请选择至少一种故障现象';
+    $('#eDesc',screen).textContent=d.desc.trim().length>=5?'':'请填写至少 5 个字的故障描述';
+    var missing=PHOTO_ITEMS.filter(function(it){ return it.required && !S.photos.some(function(p){return p.type===it.id;}); });
+    $('#ePhotos',screen).textContent=missing.length?'必填照片还差：'+missing.map(function(x){return x.name;}).join('、'):'';
+    $('#eLoc',screen).textContent=d.loc?'':'请选择车辆位置';
+    if(!d.cats.length||d.desc.trim().length<5||missing.length||!d.loc)return;
+    var now=Date.now(),no=requestNo(now,S.seq++);
+    var rec={_id:'r'+now,requestNo:no,createdAt:now,status:'submitted',phone:PHONE,
+      contactName:'张伟',contactPhone:PHONE,stationName:STATION,plateNo:'京AD12345',vehicleModel:'比亚迪 汉 EV',
+      faultCategories:d.cats.slice(),faultDesc:d.desc.trim(),photos:S.photos.slice(),
+      location:d.loc,locAt:now,log:[{to:'submitted',at:now,note:'客户提交报修'}]};
+    S.reqs.push(rec); save(); S.currentNo=no; S.draft=null; S.photos=[]; go('success');
+    toast('报修已提交');
+  }
+
+  function transition(to){
+    var r=find(S.currentNo); if(!r)return;
+    if((NEXT[r.status]||[]).indexOf(to)<0){ toast('当前状态不可执行该操作'); return; }
+    var note={accepted:'服务站已受理',converted:'已转正式工单 WO-'+Date.now().toString().slice(-6),
+      rejected:'经核实不符合报修范围，已驳回',closed:'处理完成，已关闭'}[to];
+    r.status=to; r.log.unshift({to:to,at:Date.now(),note:note});
+    if(to==='converted')r.workOrderNo=note.split(' ')[1];
+    if(to==='rejected')r.auditNote=note;
+    save(); render(); toast('已更新为「'+STATUS[to].t+'」');
+  }
+
+  function download(no){
+    var r=find(no); if(!r)return;
+    var lines=['报修单照片清单','单号：'+r.requestNo,'网点：'+r.stationName,
+      '提交时间：'+dateStr(r.createdAt),'照片数：'+r.photos.length,'','照片列表：'];
+    r.photos.forEach(function(p,i){ lines.push((i+1)+'. '+p.name+'（'+(p.type||'fault_part')+'）'); });
+    lines.push('','说明：本演示中照片为示意占位，真实小程序会打包为 ZIP 下载。');
+    var blob=new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'});
+    var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+    a.download=r.requestNo+'-照片清单.txt'; a.click(); URL.revokeObjectURL(a.href);
+    toast('清单已下载');
+  }
+
+  // 文件选择 → 照片
+  document.getElementById('fileInput').addEventListener('change',function(e){
+    var files=Array.prototype.slice.call(e.target.files||[]); if(!files.length)return;
+    var left=files.length;
+    files.forEach(function(f){
+      var reader=new FileReader();
+      reader.onload=function(ev){ S.photos.push({name:S._adding+'_'+S.photos.length,type:S._adding,
+        data:ev.target.result,ts:Date.now()});
+        if(--left===0){ e.target.value=''; render(); toast('已添加 '+files.length+' 张照片'); } };
+      reader.readAsDataURL(f);
+    });
+  });
+
+  // 外部按钮
+  $('#btnHome').addEventListener('click',function(){ S.loggedIn=true; save(); go('home');
+    $('#btnHome').classList.add('on'); $('#btnAdmin').classList.remove('on'); });
+  $('#btnAdmin').addEventListener('click',function(){ S.loggedIn=true; save(); go('admin');
+    $('#btnAdmin').classList.add('on'); $('#btnHome').classList.remove('on'); });
+  $('#btnReset').addEventListener('click',function(){
+    if(!confirm('确定重置演示数据？将恢复为 5 条内置样例单。'))return;
+    seed(); S.draft=null; S.photos=[]; S.loggedIn=true; save(); go('home'); toast('演示数据已重置'); });
+
+  // ============ 启动 ============
+  load();
+  S.draft={cats:[],desc:'',photos:[],loc:''};
+  if(!S.loggedIn) go('verify'); else go('home');
+})();
+</script>
+</body>
+</html>
