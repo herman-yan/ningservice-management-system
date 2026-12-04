@@ -87,9 +87,13 @@ function loadPage(htmlRel, opt) {
   // noGuard=true 表示「护栏模块整体缺席」，页面自己引用的那份也要一起屏蔽，
   // 否则 auto-load 会把护栏补回来，fail-closed 用例就失去意义了。
   const GUARD_SRCS = /(?:^|\/)(aftersales-guardrails|identity-panel)\.js$/;
+  // SheetJS 是浏览器专用大库（930K）：测试通过 opt.XLSX 注入轻量 stub，
+  // 夹具不加载真实库，否则 writeFile 会尝试落盘并覆盖 stub。
+  const SHEETJS_SRCS = /xlsx\.full\.min\.js$/;
   const localSrcs = [...html.matchAll(/<script\s+src="([^"]+)"/g)]
     .map(m => m[1])
     .filter(src => !/^https?:|^\/\//.test(src))
+    .filter(src => !SHEETJS_SRCS.test(src))
     .filter(src => (opt.withAuth ? true : !AUTH_SRCS.test(src)))
     .filter(src => (opt.noGuard ? !GUARD_SRCS.test(src) : true));
   const loaded = new Set();

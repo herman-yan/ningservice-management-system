@@ -38,7 +38,7 @@ const { els, T, get, runError } = loadPage('work-order/index.html', {
     },
     af_identity: { name: '王鹏', role: 'DISPATCHER', at: '' }
   },
-  fns: ['customerOptionsHtml', 'openWarrantyForm', 'openNonWarrantyForm'],
+  fns: ['customerOptionsHtml', 'openWarrantyForm', 'openNonWarrantyForm', 'openUnclassifiedForm'],
   read: []
 });
 ok('页面在伪 DOM 中正常加载', () => assert.ok(!runError, runError && runError.message));
@@ -53,11 +53,17 @@ ok('新建保内工单客户名可输入并按历史名单模糊提示', () => {
   assert.ok(html.indexOf('f_wn_gssOrderNo') < 0, 'GSS工单号仍在建单表单');
   assert.ok(html.indexOf('id="f_wn_platformNote"') >= 0, '新建表单缺少备注框');
 });
-ok('新建保外工单的签约客户为下拉点选', () => {
+ok('新建保外工单的签约客户可输入并按历史名单提示', () => {
   T.openNonWarrantyForm();
   const html = els.get('modalContent').innerHTML;
-  assert.ok(html.indexOf('<select class="form-select" id="f_nw_signedCustomer"') >= 0);
-  assert.ok(html.indexOf('f_nw_signedCustomer" value=') < 0, '仍是可手填输入框');
+  assert.ok(html.indexOf('<input class="form-input" id="f_nw_signedCustomer" list="nwCustomerList"') >= 0, '不是可输入客户框');
+  assert.ok(html.indexOf('<datalist id="nwCustomerList">') >= 0, '缺少历史客户模糊提示');
+  assert.ok(html.indexOf('<select class="form-select" id="f_nw_signedCustomer"') < 0, '仍是只能选老客户的下拉框');
+});
+ok('新建未分类工单客户名也可输入新客户', () => {
+  T.openUnclassifiedForm();
+  const html = els.get('modalContent').innerHTML;
+  assert.ok(html.indexOf('id="f_u_customerName" list="uCustomerList"') >= 0, '未分类单客户名不可输入');
 });
 ok('老单据不在候选里的客户名仍被保留', () => {
   const html = T.customerOptionsHtml('某个历史老客户');

@@ -372,7 +372,7 @@ tbody tr { cursor: pointer; }
 <script src="../assets/auth-core.js"></script>
 <script src="../assets/auth-gate.js"></script>
 <script src="../assets/ningjia-intro.js"></script>
-<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<script src="../contract-tracker/xlsx.full.min.js"></script>
 <script>
 // ===== DATA STORE =====
 const STORAGE_KEY = 'station_mgmt_data';
@@ -641,10 +641,11 @@ function afEsc(v) {
 
 // 客户名称：可直接输入，浏览器按历史名单做模糊提示（datalist）。
 // 历史名单仍保留，编辑老单据时原值不会被吞掉。
-function customerInputHtml(selected, listId) {
+function customerInputHtml(selected, listId, inputId) {
   const id = listId || 'njCustomerList';
+  const inp = inputId || 'f_wn_customerName';
   const list = (typeof CUSTOMER_OPTIONS !== 'undefined' && Array.isArray(CUSTOMER_OPTIONS)) ? CUSTOMER_OPTIONS : [];
-  return `<input class="form-input" id="f_wn_customerName" list="${id}" value="${afEsc(selected || '')}" placeholder="输入客户名称，可从历史客户中选择" autocomplete="off">
+  return `<input class="form-input" id="${inp}" list="${id}" value="${afEsc(selected || '')}" placeholder="输入客户名称，可从历史客户中选择" autocomplete="off">
     <datalist id="${id}">${list.map(n => `<option value="${afEsc(n)}"></option>`).join('')}</datalist>`;
 }
 
@@ -2561,7 +2562,7 @@ function openUnclassifiedForm(id) {
     <div class="modal-body">
       <div class="form-grid">
         <div class="form-group"><label class="form-label">登记日期<span class="required">*</span></label><input class="form-input" type="date" id="f_u_registerDate" value="${todayStr()}"></div>
-        <div class="form-group"><label class="form-label">客户名称</label><select class="form-select" id="f_u_customerName">${customerOptionsHtml('')}</select></div>
+        <div class="form-group"><label class="form-label">客户名称</label>${customerInputHtml('', 'uCustomerList', 'f_u_customerName')}</div>
         <div class="form-group"><label class="form-label">车辆信息（选填）</label><input class="form-input" id="f_u_vehicleInfo" value="" placeholder="车牌号 / VIN（可不填）"></div>
         <div class="form-group"><label class="form-label">联系人</label><input class="form-input" id="f_u_contact" value=""></div>
       </div>
@@ -2600,6 +2601,7 @@ function saveUnclassified(editId) {
     data.status = '待归类';
     data.statusRaw = '';
     data.category = '未分类';
+    data.orderType = '待分类';
     data.engineer = '';
     data.source = '手工新建';
     data.importDate = todayStr();
@@ -2938,7 +2940,7 @@ function openNonWarrantyForm(id) {
           </div>
           <div class="form-group">
             <label class="form-label">签约客户名称<span class="required">*</span></label>
-            <select class="form-select" id="f_nw_signedCustomer">${customerOptionsHtml(o?.signedCustomer)}</select>
+            ${customerInputHtml(o?.signedCustomer, 'nwCustomerList', 'f_nw_signedCustomer')}
           </div>
           <div class="form-group">
             <label class="form-label">车牌号（选填）</label>
