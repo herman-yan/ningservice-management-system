@@ -1763,7 +1763,8 @@ function afAllOrders() {
 
 // 筛选与状态选项统一按当前口径，避免老数据「已结算」和新口径「已报单」并列出现
 function afDisplayStatus(x) {
-  return x.kind === 'U' ? (x.o.status || '待归类') : AFG.normalizeStatus(x.kind, x.o.status);
+  // 待分类单若已被指定具体类型（含旧版本遗留数据），按类型显示真实状态而非「待归类」。
+  return x.kind === 'U' ? afUnclassifiedStatus(x.o) : AFG.normalizeStatus(x.kind, x.o.status);
 }
 
 function afCategoryBadge(cat) {
@@ -1872,7 +1873,7 @@ function renderAllRows(list) {
   if (!list.length) return '<tr><td colspan="10" style="text-align:center;color:var(--text-secondary);padding:40px">暂无匹配工单</td></tr>';
   return list.map(x => {
     const o = x.o;
-    const status = x.kind === 'U' ? (o.status || '待归类') : afStatusCell(x.kind, o);
+    const status = x.kind === 'U' ? afUnclassifiedStatus(o) : afStatusCell(x.kind, o);
     // 待分类工单：已派工程师即可先开始维修，工单类型稍后再定。
     // 开始维修优先于「指定类型」；派工/改派仅调度管理员可见。
     const uStatus = o.status || '待归类';
@@ -2649,8 +2650,8 @@ function openWarrantyForm(id, kind) {
             </select>
           </div>
           <div class="form-group">
-            <label class="form-label">工单类型${isNew ? '<span class="optional">默认待分类</span>' : ''}</label>
-            <select class="form-select" id="f_wn_orderType">
+            <label class="form-label">工单类型${isNew ? '<span class="optional">默认待分类</span>' : '<span class="optional">选具体类型并保存后自动归类、更新状态</span>'}</label>
+            <select class="form-select" id="f_wn_orderType" onchange="afOnOrderTypeChange(this)">
               <option value="待分类" ${(!o || o?.orderType==='待分类' || o?.orderType==='')?'selected':''}>待分类</option>
               <option value="EU5检测" ${o?.orderType==='EU5检测'?'selected':''}>EU5检测</option>
               <option value="保内" ${o?.orderType==='保内'?'selected':''}>保内</option>
@@ -2658,6 +2659,7 @@ function openWarrantyForm(id, kind) {
               <option value="批改" ${o?.orderType==='批改'?'selected':''}>批改</option>
               <option value="非售后" ${o?.orderType==='非售后'?'selected':''}>非售后</option>
             </select>
+            <input type="hidden" id="f_wn_orderType_picked" value="${afEsc(o?.orderType || '待分类')}">
           </div>
           <div class="form-group full">
             <label class="form-label">故障描述<span class="required">*</span></label>
@@ -2705,8 +2707,33 @@ function openWarrantyForm(id, kind) {
   showModal(html);
 }
 
-// 待归类工单：用「新建工单」完整表单编辑后保存，字段与保内建单一致，
-// 但不改变待归类状态，仍留在未分类台账等待「指定类型」。
+// 编辑表单里选具体类型时，把用户真实选择同时写入隐藏字段与全局兜底。
+// 单靠 select.value 在缓存页面/自定义下拉里可能与用户所见不一致，导致「改了没生效」。
+function afOnOrderTypeChange(sel) {
+  const v = (sel && sel.value) || '待分类';
+  const hidden = document.getElementById('f_wn_orderType_picked');
+  if (hidden) hidden.value = v;
+  try { if (typeof window !== 'undefined') window.__afPickedOrderType = v; } catch (e) {}
+}
+
+// 待分类单编辑保存后应显示的业务状态：已指定具体类型就不能再是「待归类」。
+// 口径与 classifyUnclassified 一致：非售后/保外已派工程师直接进「在修」，跳过报价。
+function afUnclassifiedStatusFor(type, hasEng, oldStatus) {
+  if (oldStatus === '在修') return '在修';
+  if (!type || type === '待分类') return '待归类';
+  if (type === '非售后' || type === '保外') return hasEng ? '在修' : '待客户确认';
+  return hasEng ? '已接单' : '未派工';
+}
+
+// 兼容历史数据：旧版本把具体类型强制写回「待分类 / 待归类」，展示层按类型补全状态。
+function afUnclassifiedStatus(o) {
+  const raw = (o && o.status) || '待归类';
+  if (!o || !o.orderType || o.orderType === '待分类' || raw !== '待归类') return raw;
+  return afUnclassifiedStatusFor(o.orderType, !!(o.engineer || o.repairEngineer), raw);
+}
+
+// 待归类工单：用完整表单编辑后保存。选具体工单类型时立即落库类型与状态并自动归类，
+// 即使归类被异常/旧副本打断，本机也不会再显示「待分类 / 待归类」或空状态。
 function saveUnclassifiedFull(editId) {
   if (!editId) return showUploadStatus('缺少工单编号，无法保存', 'error');
   const arr = APP.unclassifiedOrders || [];
@@ -2722,7 +2749,8 @@ function saveUnclassifiedFull(editId) {
     customerName: val('f_wn_customerName', old.customerName || ''),
     contact: val('f_wn_contact', old.contact || ''),
     vehicleInfo: val('f_wn_vehicleInfo', old.vehicleInfo || ''),
-    repairType: val('f_wn_repairType', old.repairType || '乘用车'),
+    // 维修类型不能因下拉取值异常而丢成「待补充」，影响总览分类列可读性。
+    repairType: val('f_wn_repairType', '') || old.repairType || '乘用车',
     faultDesc: val('f_wn_faultDesc', old.faultDesc || ''),
     platformNote: val('f_wn_platformNote', old.platformNote || ''),
     externalService: val('f_wn_externalService', old.externalService || ''),
@@ -2735,24 +2763,31 @@ function saveUnclassifiedFull(editId) {
     alert('请填写必填项：客户名称、故障描述');
     return;
   }
-  const pickedType = val('f_wn_orderType', old.orderType || '待分类');
-  // 已开始维修的待分类单，编辑信息时保留「在修」，不再打回「待归类」。
-  const nextStatus = (old.status === '在修') ? '在修' : '待归类';
+  // 三重取值：select.value → 隐藏字段（onchange 写入）→ 全局兜底 → 旧值。
+  const typeEl = document.getElementById('f_wn_orderType');
+  const pickedEl = document.getElementById('f_wn_orderType_picked');
+  let pickedType = (typeEl && typeEl.value) || (pickedEl && pickedEl.value) ||
+    (typeof window !== 'undefined' && window.__afPickedOrderType) || old.orderType || '待分类';
+  // 没读到新类型但旧单已有具体类型时，不允许静默回退成待分类。
+  if (pickedType === '待分类' && old.orderType && old.orderType !== '待分类') pickedType = old.orderType;
+  const isConcrete = !!pickedType && pickedType !== '待分类';
+  const hasEng = !!data.engineer;
+  const nextStatus = afUnclassifiedStatusFor(pickedType, hasEng, old.status);
   const next = Object.assign({}, old, data, {
-    orderType: '待分类',
+    orderType: pickedType,
     status: nextStatus,
     statusRaw: '',
     category: '未分类'
   });
   AFG.appendAudit(next, {
     action: 'edit', from: old.status || '待归类', to: nextStatus, actor: ME,
-    note: '编辑待归类工单信息（完整表单）' + (data.engineer ? '，工程师 ' + data.engineer : '') + (pickedType && pickedType !== '待分类' ? '，指定类型 ' + pickedType : '')
+    note: '编辑待归类工单信息（完整表单）' + (data.engineer ? '，工程师 ' + data.engineer : '') +
+      (isConcrete ? '，指定类型 ' + pickedType + '，状态 ' + nextStatus : '')
   });
   arr[idx] = next;
   APP.unclassifiedOrders = arr;
-  // 详情里补设类型：先保存编辑内容，再走既有归类流程，工程师随单带入对应台账。
-  if (pickedType && pickedType !== '待分类') {
-    next.orderType = pickedType;
+  if (isConcrete) {
+    // 先落库：分类与状态立即生效，再走既有归类流程，工程师随单带入对应台账。
     saveData(APP);
     const target = ['保内', 'EU5检测'].indexOf(pickedType) >= 0 ? 'WN' : 'NW';
     return classifyUnclassified(editId, target, { engineer: data.engineer });
