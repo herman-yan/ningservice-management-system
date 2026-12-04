@@ -432,6 +432,7 @@ let _lastSavedSnapshot = null;
 let _syncTimer = null;
 let _syncing = false;
 let _syncPending = false;
+let _syncForcePending = false;
 let _lastKnownRev = 0;
 let _autoPullTimer = null;
 let _autoPullBusy = false;
@@ -463,23 +464,63 @@ function afChangedIds(data) {
   return ids;
 }
 
-function afScheduleSync(immediate) {
+function afScheduleSync(immediate, force) {
   if (typeof SHARED_STORE === 'undefined') return;
   if (_syncTimer) clearTimeout(_syncTimer);
-  const run = () => { _syncTimer = null; afPushShared(); };
+  const run = () => { _syncTimer = null; afPushShared(force); };
   _syncTimer = setTimeout(run, immediate ? 0 : 1200);
 }
 
-function afPushShared() {
+// force=true：整包覆盖公共副本。服务端按 id 合并不传播删除，只有整包覆盖
+// 才能让「归类后从待分类台账移除」同步到其它设备，不被下一次拉取复活。
+function afPushShared(force) {
   if (typeof SHARED_STORE === 'undefined') return Promise.resolve({ ok: false, msg: '同步模块未加载' });
-  if (_syncing) { _syncPending = true; return Promise.resolve({ ok: false, msg: '同步进行中' }); }
+  if (_syncing) {
+    _syncPending = true;
+    if (force) _syncForcePending = true;
+    return Promise.resolve({ ok: false, msg: '同步进行中', queued: true });
+  }
   _syncing = true;
-  return SHARED_STORE.push(localStorage).then(r => {
+  return SHARED_STORE.push(localStorage, force ? { force: true } : {}).then(r => {
     _syncing = false;
-    if (r.ok && typeof afShowSyncStatus === 'function') afShowSyncStatus('已同步到公共数据（第 ' + r.rev + ' 版）', r.persisted ? 'success' : 'error');
-    if (_syncPending) { _syncPending = false; afScheduleSync(true); }
+    if (r.ok) {
+      _lastKnownRev = Number(r.rev) || _lastKnownRev;
+      if (typeof afShowSyncStatus === 'function') {
+        afShowSyncStatus((force ? '已整包同步归类结果' : '已同步到公共数据') + '（第 ' + r.rev + ' 版）', r.persisted ? 'success' : 'error');
+      }
+    }
+    if (_syncPending) {
+      _syncPending = false;
+      const queuedForce = _syncForcePending;
+      _syncForcePending = false;
+      afScheduleSync(true, queuedForce);
+    }
     return r;
   }).catch(() => { _syncing = false; return { ok: false, msg: '同步失败' }; });
+}
+
+// 归类会删掉待分类台账里的单：本机记墓碑（拉取时剔除），并立刻整包覆盖公共副本。
+const AF_DELETED_KEY = 'af_deleted_ids';
+function afMarkOrderClassified(id) {
+  if (!id) return Promise.resolve({ ok: false, msg: '无工单编号' });
+  try {
+    let map = {};
+    try {
+      const raw = localStorage.getItem(AF_DELETED_KEY);
+      if (raw) map = JSON.parse(raw) || {};
+    } catch (e) { map = {}; }
+    if (!map || typeof map !== 'object' || Array.isArray(map)) map = {};
+    map[String(id)] = new Date().toISOString();
+    const keys = Object.keys(map);
+    if (keys.length > 500) {
+      keys.sort((a, b) => String(map[a]).localeCompare(String(map[b])))
+        .slice(0, keys.length - 500).forEach(k => { delete map[k]; });
+    }
+    localStorage.setItem(AF_DELETED_KEY, JSON.stringify(map));
+  } catch (e) { /* 墓碑写失败不阻断归类，整包覆盖仍生效 */ }
+  // 取消 1.2 秒后的普通推送，避免它排在整包覆盖之前把旧数据合并回去
+  if (_syncTimer) { clearTimeout(_syncTimer); _syncTimer = null; }
+  return afPushShared(true);
 }
 
 function saveData(data) {
@@ -2096,28 +2137,50 @@ function classifyUnclassified(id, target, opts) {
   const arr = APP.unclassifiedOrders || [];
   const idx = arr.findIndex(o => o.id === id);
   if (idx < 0) return showUploadStatus('未找到该未分类工单', 'error');
+  const originalId = String(arr[idx].id || id);
   const o = Object.assign({}, arr[idx]);
   // 先派人后定类型：详情编辑里改过的工程师随单带入台账，保内已有工程师直接置「已接单」。
   if (opts.engineer !== undefined) o.engineer = opts.engineer;
   const hasEng = !!o.engineer;
+  // 幂等：旧公共副本把待分类单复活后再次点归类，只清理重复记录，不再生成第二张台账工单。
+  const dup = (APP.warrantyOrders || []).concat(APP.nonWarrantyOrders || [])
+    .find(x => x && (String(x.classifiedFrom || '') === originalId || String(x.originalUnclassifiedId || '') === originalId));
+  if (dup) {
+    arr.splice(idx, 1);
+    APP.unclassifiedOrders = arr;
+    saveData(APP);
+    afMarkOrderClassified(originalId);
+    closeModal();
+    renderPage();
+    return showUploadStatus('该工单此前已归类为 ' + dup.id + '，已清理重复的待分类记录', 'success');
+  }
   if (target === 'WN') {
     if (!/^(WN-|NJ-)/.test(o.id || '')) o.id = nextOrderId('wn');
     o.customerName = o.customerName || o.signedCustomer || '';
     o.vehicleInfo = o.vehicleInfo || o.plateNumber || '';
     o.status = AFG.isKnownStatus('WN', o.status) && AFG.isActive('WN', o.status) ? o.status : (hasEng ? '已接单' : '未派工');
     AFG.appendAudit(o, { action: 'classify', from: '未分类', to: o.status, actor: ME, note: '人工归类为保内' + (hasEng ? '，随单带入工程师 ' + o.engineer : '') });
+    o.classifiedFrom = originalId;
     APP.warrantyOrders.push(o);
   } else {
     if (!/^(NW-)/.test(o.id || '')) o.id = nextOrderId('nw');
     o.signedCustomer = o.signedCustomer || o.customerName || '';
     o.plateNumber = o.plateNumber || o.vehicleInfo || '';
-    o.status = AFG.isKnownStatus('NW', o.status) && AFG.isActive('NW', o.status) ? o.status : '待客户确认';
-    AFG.appendAudit(o, { action: 'classify', from: '未分类', to: o.status, actor: ME, note: '人工归类为保外' + (hasEng ? '，随单带入工程师 ' + o.engineer : '') });
+    // 非售后不走保外报价：已指定工程师时直接进「在修」，与「跳过报价直接派工」口径一致。
+    const nonSales = (o.orderType === '非售后' || o.projectType === '非售后');
+    o.status = (AFG.isKnownStatus('NW', o.status) && AFG.isActive('NW', o.status))
+      ? o.status
+      : (nonSales && hasEng ? '在修' : '待客户确认');
+    AFG.appendAudit(o, { action: 'classify', from: '未分类', to: o.status, actor: ME,
+      note: '人工归类为保外' + (nonSales ? '（非售后跳过报价直接派工）' : '') + (hasEng ? '，随单带入工程师 ' + o.engineer : '') });
+    o.classifiedFrom = originalId;
     APP.nonWarrantyOrders.push(o);
   }
   arr.splice(idx, 1);
   APP.unclassifiedOrders = arr;
   saveData(APP);
+  // 删除必须传播：墓碑 + 整包覆盖公共副本，否则 15 秒后自动拉取会把「待分类」拉回来。
+  afMarkOrderClassified(originalId);
   closeModal();
   renderPage();
   const label = target === 'WN' ? '保内' : '保外';
@@ -2167,11 +2230,24 @@ function confirmClassifySkipQuote(id) {
   const idx = arr.findIndex(x => x.id === id);
   if (idx < 0) return showUploadStatus('未找到该未分类工单', 'error');
   const o = Object.assign({}, arr[idx]);
+  // 幂等：同一张待分类单只生成一张保外工单，旧副本复活后重复点击只清理记录。
+  const dup = (APP.nonWarrantyOrders || []).find(x => x &&
+    (String(x.classifiedFrom || '') === String(o.id) || String(x.originalUnclassifiedId || '') === String(o.id)));
+  if (dup) {
+    arr.splice(idx, 1);
+    APP.unclassifiedOrders = arr;
+    saveData(APP);
+    afMarkOrderClassified(o.id);
+    closeModal();
+    renderPage();
+    return showUploadStatus('该工单此前已归类为 ' + dup.id + '，已清理重复的待分类记录', 'success');
+  }
   const nwId = nextOrderId('nw');
   const flow = AFG.NW_FLOW;
   const nw = Object.assign({}, o, {
     id: nwId,
     originalUnclassifiedId: o.id,
+    classifiedFrom: o.id,
     signedCustomer: o.signedCustomer || o.customerName || '',
     plateNumber: o.plateNumber || o.vehicleInfo || '',
     orderType: o.orderType && o.orderType !== '待分类' ? o.orderType : '保外',
@@ -2194,6 +2270,8 @@ function confirmClassifySkipQuote(id) {
     engineer: eng,
     note: note ? '中台备注：' + note : ''
   });
+  // 删除传播：墓碑 + 整包覆盖公共副本，避免待分类单被下一次自动拉取复活。
+  afMarkOrderClassified(o.id);
 }
 
 // 真实站点每天首开自动推送一次；测试夹具（example.test）不自动发，避免误发消息

@@ -164,6 +164,53 @@ ok('push 网络失败返回明确错误', async () => {
   assert.ok(r.msg.indexOf('503') >= 0);
 });
 
+ok('push force=true 带整包覆盖标记（归类删除可传播）', async () => {
+  const st = mkStore({ station_mgmt_data: { unclassifiedOrders: [{ id: 'U-9' }] } });
+  let sent = null;
+  const fake = async (url, init) => {
+    sent = JSON.parse(init.body);
+    return { ok: true, status: 200, json: async () => ({ ok: true, rev: 8, data: sent.data, persisted: true }) };
+  };
+  const r = await S.push(st, { fetchImpl: fake, force: true });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(sent.force, true);
+});
+
+ok('push 默认不带 force', async () => {
+  const st = mkStore({ station_mgmt_data: { warrantyOrders: [{ id: 'WN-1' }] } });
+  let sent = null;
+  const fake = async (url, init) => {
+    sent = JSON.parse(init.body);
+    return { ok: true, status: 200, json: async () => ({ ok: true, rev: 9, data: sent.data, persisted: true }) };
+  };
+  await S.push(st, { fetchImpl: fake });
+  assert.strictEqual(sent.force, undefined);
+});
+
+ok('applyToLocal 按本机墓碑剔除已归类单，防止旧公共副本复活', () => {
+  const st = mkStore({
+    af_deleted_ids: { 'U-000001': '2026-12-04T07:00:00.000Z' },
+    station_mgmt_data: { unclassifiedOrders: [] }
+  });
+  S.applyToLocal(st, {
+    station_mgmt_data: {
+      warrantyOrders: [],
+      nonWarrantyOrders: [{ id: 'NW-1', status: '在修' }],
+      unclassifiedOrders: [{ id: 'U-000001', status: '待归类' }, { id: 'U-000002', status: '待归类' }]
+    },
+    nj_accounts: [], af_namebook: { extra: [], hidden: [] }
+  });
+  const local = JSON.parse(st.getItem('station_mgmt_data'));
+  assert.deepStrictEqual(local.unclassifiedOrders.map(o => o.id), ['U-000002']);
+  assert.strictEqual(local.nonWarrantyOrders.length, 1);
+});
+
+ok('stripDeleted 无墓碑时原样返回', () => {
+  const orders = { unclassifiedOrders: [{ id: 'U-1' }], engineers: ['刘珍'] };
+  assert.strictEqual(S.stripDeleted(orders, null), orders);
+  assert.strictEqual(S.stripDeleted(orders, {}).unclassifiedOrders.length, 1);
+});
+
 // 异步用例用队列串行执行，保证统计完成后再退出
 (async () => {
   await Promise.all(pending);

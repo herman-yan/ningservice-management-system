@@ -20,7 +20,8 @@
   var STORAGE = {
     orders: 'station_mgmt_data',
     accounts: 'nj_accounts',
-    namebook: 'af_namebook'
+    namebook: 'af_namebook',
+    deleted: 'af_deleted_ids'
   };
 
   function nowIso() {
@@ -109,11 +110,37 @@
     });
   }
 
+  // 已归类/删除的工单墓碑。服务端按 id 合并只认「新增/更新」，不认删除，
+  // 若不处理，被删掉的待分类单会被下一次拉取从旧公共副本复活。
+  function readDeleted(storage) {
+    try {
+      var raw = storage.getItem(STORAGE.deleted);
+      if (!raw) return null;
+      var m = JSON.parse(raw);
+      return (m && typeof m === 'object' && !Array.isArray(m)) ? m : null;
+    } catch (e) { return null; }
+  }
+
+  function stripDeleted(orders, deleted) {
+    if (!deleted || !orders || typeof orders !== 'object') return orders;
+    var out = {};
+    Object.keys(orders).forEach(function (k) { out[k] = orders[k]; });
+    ['warrantyOrders', 'nonWarrantyOrders', 'unclassifiedOrders'].forEach(function (k) {
+      if (!Array.isArray(out[k])) return;
+      out[k] = out[k].filter(function (o) {
+        return !(o && o.id && Object.prototype.hasOwnProperty.call(deleted, String(o.id)));
+      });
+    });
+    return out;
+  }
+
   // 把本机数据推送到公共副本；返回服务端合并后的权威数据。
+  // force=true 走服务端整包覆盖，用于「归类删除」这类必须传播删除的动作。
   function push(storage, opts) {
     opts = opts || {};
     var packed = packLocal(storage, opts);
     var url = opts.url || STATE_URL;
+    if (opts.force) packed.force = true;
     return parse(url, opts, 'POST', packed)
       .then(function (j) {
         if (!j || !j.ok) throw new Error((j && j.msg) || '推送失败');
@@ -143,7 +170,8 @@
         localOrderCount = ((lr.warrantyOrders || []).length + (lr.nonWarrantyOrders || []).length + (lr.unclassifiedOrders || []).length);
       } catch (e) {}
       if (serverOrders > 0 || localOrderCount === 0) {
-        try { storage.setItem(STORAGE.orders, JSON.stringify(d.station_mgmt_data)); out.orders = true; } catch (e) {}
+        // 拉取写回前按本机墓碑剔除已归类单，防止服务端残留的旧记录复活
+        try { storage.setItem(STORAGE.orders, JSON.stringify(stripDeleted(d.station_mgmt_data, readDeleted(storage)))); out.orders = true; } catch (e) {}
       }
     }
     var serverAccounts = accountsArray(d.nj_accounts);
@@ -185,6 +213,8 @@
     nowIso: nowIso,
     packLocal: packLocal,
     applyToLocal: applyToLocal,
+    readDeleted: readDeleted,
+    stripDeleted: stripDeleted,
     push: push,
     pull: pull
   };
