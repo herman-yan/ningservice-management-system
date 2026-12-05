@@ -1915,7 +1915,7 @@ function renderAllOrders() {
         ${ME.role === 'ADMIN' ? '<button class="btn btn-outline" onclick="openAtSettings()" title="设置派单提醒@名单">⚙ 钉钉@设置</button>' : ''}
         ${ME.role === 'ADMIN' ? '<button class="btn btn-outline" onclick="openAllNotes()" title="查看所有工单的全部备注">📝 全部备注</button>' : ''}
         <button class="btn btn-outline" onclick="afSyncNow()" title="与公共副本立即同步：多人多设备看到同一份数据">☁ 立即同步</button>
-        <button class="btn btn-outline" onclick="afReloadSeedData()" title="清空本机数据并重新载入站点台账">⟳ 重新载入台账</button>
+        <button class="btn btn-outline" onclick="afReloadSeedData()" title="清空本机工单数据并重新载入公共台账（重新导入前请先点这里）">⟳ 重新载入台账</button>
       </div>
     </div>
     <div class="card" style="padding:14px 16px;margin-bottom:16px">
@@ -4490,12 +4490,16 @@ async function initApp() {
   // 跨设备公共副本：多台设备从此看到同一份工单/账号/名单。
   // 放在首屏渲染之后，避免阻塞；拉到数据后再重渲染一次。
   let sharedApplied = false;
+  let sharedReachable = false;
   try {
     const sr = await afPullSharedOnBoot();
+    sharedReachable = !!(sr && sr.ok);
     sharedApplied = !!(sr && sr.ok && sr.hasData && sr.applied && sr.applied.orders);
   } catch (e) { /* 公共副本不可用则退回本机数据 */ }
 
-  if ((!hasData || DATA_STALE) && !sharedApplied) {
+  // 公共副本可达时它就是权威源：即使返回空账，也不能从站点种子 JSON 灌回历史工单，
+  // 否则「清空台账后重新导入」会被旧种子数据复活。
+  if ((!hasData || DATA_STALE) && !sharedApplied && !sharedReachable) {
     const base = 'https://herman-yan.github.io/ningservice-management-system/work-order/';
     try {
       const [wnResp, nwResp, uResp] = await Promise.all([
@@ -4558,12 +4562,15 @@ function afOpenLinkedOrder() {
   return true;
 }
 
-// 手动清空本机旧账并重新拉取站点台账（顶部按钮调用）
+// 手动清空本机旧账并重新载入公共台账（顶部按钮调用）
+// 重新导入前必须点这里：除清主账外还要清删除墓碑，否则新导入若生成同编号，
+// 会被旧墓碑从自动拉取结果里剔除，出现「导入了却看不见单」。
 async function afReloadSeedData() {
-  if (!confirm('将清空本浏览器里的全部工单数据，重新载入站点上的最新台账。账号和权限不受影响。确定继续？')) return;
+  if (!confirm('将清空本浏览器里的全部工单数据，重新载入公共台账（账号和权限不受影响）。\n\n若公共台账已清空，此操作后即可重新导入。确定继续？')) return;
   try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+  try { localStorage.removeItem(AF_DELETED_KEY); } catch (e) {}
   DATA_STALE = true;
-  showUploadStatus('⏳ 正在重新载入站点台账…', 'info');
+  showUploadStatus('⏳ 正在重新载入公共台账…', 'info');
   APP = getDefaultData();
   await initApp();
   showUploadStatus('✅ 已载入最新台账', 'success');
