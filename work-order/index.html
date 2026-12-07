@@ -389,21 +389,49 @@ function getDefaultData() {
   };
 }
 
-// 保外单据历史数据来自表格导入，只有「序号(seq)」而无内部 id；
-// 而列表/详情/编辑/导出均按 id 定位。此处做一次幂等补全，
-// 生成稳定的 NW-xxxxxx 编号，避免列表显示 undefined、点开无详情。
+// 新工单统一编号：NJ-登记日期(YYYYMMDD)-当日三位序号。
+// 序号同时参考共享计数器与三类台账中的实际最大号；跨日自动从 001 开始，历史编号不改。
+function afNextOrderIdForData(data, prefix, dateStr) {
+  data.idCounters = data.idCounters || {};
+  const day = String(dateStr || todayStr()).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const stamp = day ? day[1] + day[2] + day[3] : todayStr().replace(/-/g, '');
+  const daily = data.idCounters.njDaily || {};
+  let maxN = daily.date === stamp ? (Number(daily.seq) || 0) : 0;
+  const used = new Set();
+  ['warrantyOrders', 'nonWarrantyOrders', 'unclassifiedOrders'].forEach(k => {
+    ((data && data[k]) || []).forEach(o => {
+      const id = String(o && o.id || '');
+      if (!id) return;
+      used.add(id);
+      const m = id.match(/^NJ-(\d{8})-(\d{3})$/);
+      if (m && m[1] === stamp) maxN = Math.max(maxN, Number(m[2]) || 0);
+    });
+  });
+  let seq = maxN + 1;
+  let id = '';
+  do {
+    if (seq > 999) throw new Error(stamp + ' 当日工单已超过 999 单，请扩容编号规则');
+    id = 'NJ-' + stamp + '-' + String(seq).padStart(3, '0');
+    seq++;
+  } while (used.has(id));
+  data.idCounters.njDaily = { date: stamp, seq: Number(id.slice(-3)) };
+  // 显示编号允许按日自增，记录身份则使用独立 UUID；服务端据此识别跨设备撞号。
+  data._pendingOrderUids = data._pendingOrderUids || {};
+  data._pendingOrderUids[id] = (typeof AFG !== 'undefined' && AFG.newRequestId)
+    ? AFG.newRequestId()
+    : 'order-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  // 旧计数器继续递增，供历史报表/旧数据兼容；编号本身不再使用它。
+  if (prefix) data.idCounters[prefix] = Number(data.idCounters[prefix] || 0) + 1;
+  return id;
+}
+
+// 历史保外单据若没有内部 id，补号时同样使用新规则；已有编号原样保留。
 function afEnsureNwIds(data) {
   const list = (data && data.nonWarrantyOrders) || [];
-  let maxN = Number((data && data.idCounters && data.idCounters.nw) || 0);
-  const used = new Set();
-  list.forEach(o => { if (o && o.id) used.add(String(o.id)); });
   list.forEach(o => {
     if (!o || o.id) return;
-    let n;
-    do { maxN++; n = 'NW-' + String(maxN).padStart(6, '0'); } while (used.has(n));
-    o.id = n; used.add(n);
+    o.id = afNextOrderIdForData(data, 'nw', o.requestDate || o.registerDate || todayStr());
   });
-  if (data && data.idCounters) data.idCounters.nw = Math.max(maxN, list.length);
   return data;
 }
 
@@ -470,6 +498,34 @@ function afScheduleSync(immediate, force) {
 
 // force=true：整包覆盖公共副本。服务端按 id 合并不传播删除，只有整包覆盖
 // 才能让「归类后从待分类台账移除」同步到其它设备，不被下一次拉取复活。
+// 服务端发现两台设备使用了同一个日序号时，会为后提交者改配下一号。
+// 这里只回写本机对应记录的权威编号，不用响应里的全量旧快照覆盖用户刚做的其他修改。
+function afApplyCollisionRemaps(raw) {
+  const d = raw && raw.data && raw.data.station_mgmt_data ? raw.data : raw;
+  const server = d && d.station_mgmt_data;
+  if (!server) return false;
+  const serverOrders = ['warrantyOrders', 'nonWarrantyOrders', 'unclassifiedOrders']
+    .reduce((a, k) => a.concat(server[k] || []), []);
+  let changed = false;
+  ['warrantyOrders', 'nonWarrantyOrders', 'unclassifiedOrders'].forEach(k => {
+    (APP[k] || []).forEach(local => {
+      if (!local || !local.orderUid) return;
+      const authoritative = serverOrders.find(o => o && o.idCollisionFrom && o.orderUid === local.orderUid && o.id !== local.id);
+      if (authoritative) {
+        local.idCollisionFrom = local.id;
+        local.id = authoritative.id;
+        changed = true;
+      }
+    });
+  });
+  if (changed) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(APP));
+    _lastSavedSnapshot = afCaptureSnapshot(APP);
+    renderPage();
+  }
+  return changed;
+}
+
 function afPushShared(force) {
   if (typeof SHARED_STORE === 'undefined') return Promise.resolve({ ok: false, msg: '同步模块未加载' });
   if (_syncing) {
@@ -482,8 +538,9 @@ function afPushShared(force) {
     _syncing = false;
     if (r.ok) {
       _lastKnownRev = Number(r.rev) || _lastKnownRev;
+      const remapped = afApplyCollisionRemaps(r.data);
       if (typeof afShowSyncStatus === 'function') {
-        afShowSyncStatus((force ? '已整包同步归类结果' : '已同步到公共数据') + '（第 ' + r.rev + ' 版）', r.persisted ? 'success' : 'error');
+        afShowSyncStatus((remapped ? '检测到跨设备撞号，已自动改用下一编号' : (force ? '已整包同步归类结果' : '已同步到公共数据')) + '（第 ' + r.rev + ' 版）', r.persisted ? 'success' : 'error');
       }
     }
     if (_syncPending) {
@@ -521,6 +578,14 @@ function afMarkOrderClassified(id) {
 }
 
 function saveData(data) {
+  // 新编号的内部身份与显示序号分离；旧数据用确定性身份，避免各设备各自生成 UUID。
+  const pendingUids = data._pendingOrderUids || {};
+  ['warrantyOrders', 'nonWarrantyOrders', 'unclassifiedOrders'].forEach(k => {
+    (data[k] || []).forEach(o => {
+      if (o && /^NJ-/.test(o.id || '') && !o.orderUid) o.orderUid = pendingUids[o.id] || ('legacy-' + o.id);
+    });
+  });
+  delete data._pendingOrderUids;
   try {
     const touched = afChangedIds(data);
     if (touched.length && typeof SHARED_STORE !== 'undefined') {
@@ -807,6 +872,8 @@ function afStatusText(kind, o) {
   const norm = AFG.normalizeStatus(kind, o && o.status);
   const sub = afNormRepairSub(o && o.repairSubStatus);
   const raw = (o && (o.statusRaw || o.status)) || norm;
+  // 业务展示统一称「未开工」；底层仍沿用原状态机，开始维修按钮与权限不变。
+  if (norm === '已接单' || norm === '报价确认') return '未开工';
   if (norm === '在修' && sub) return raw + ' · ' + sub;
   return raw;
 }
@@ -1522,15 +1589,8 @@ function afToggleMore(btn, ev) {
 }
 
 
-function genId(prefix) {
-  // 跨设备共享后编号必须全局唯一，否则两台设备都生成 WN-000001 会互相覆盖。
-  // 用「时间 + 设备标识 + 序号」，老数据既有编号不受影响。
-  APP.idCounters[prefix] = (APP.idCounters[prefix] || 0) + 1;
-  const d = new Date();
-  const p2 = n => String(n).padStart(2, '0');
-  const stamp = String(d.getFullYear()).slice(2) + p2(d.getMonth() + 1) + p2(d.getDate()) + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds());
-  const seq = String(APP.idCounters[prefix]).padStart(4, '0');
-  return (prefix === 'wn' ? 'WN-' : 'NW-') + stamp + '-' + afDeviceSalt() + seq;
+function genId(prefix, dateStr) {
+  return nextOrderId(prefix, dateStr);
 }
 
 // ===== 手机端菜单抽屉 =====
@@ -1759,10 +1819,10 @@ function afAllOrders() {
   return list;
 }
 
-// 筛选与状态选项统一按当前口径，避免老数据「已结算」和新口径「已报单」并列出现
+// 筛选与状态选项统一按当前口径；已派工但尚未开工统一显示「未开工」。
 function afDisplayStatus(x) {
-  // 待分类单若已被指定具体类型（含旧版本遗留数据），按类型显示真实状态而非「待归类」。
-  return x.kind === 'U' ? afUnclassifiedStatus(x.o) : AFG.normalizeStatus(x.kind, x.o.status);
+  const status = x.kind === 'U' ? afUnclassifiedStatus(x.o) : AFG.normalizeStatus(x.kind, x.o.status);
+  return status === '已接单' || status === '报价确认' ? '未开工' : status;
 }
 
 function afCategoryBadge(cat) {
@@ -1787,28 +1847,32 @@ function afTypeCell(kind, o, cat) {
 function afWaitDays(o) {
   const audit = Array.isArray(o.audit) ? o.audit : [];
   const dispatch = audit.slice().reverse().find(a => a.action === 'dispatch');
-  const base = (dispatch && dispatch.at) || o.dispatchDate || o.registerDate || '';
+  const base = (dispatch && dispatch.at) || o.dispatchDate || o.registerDate || o.requestDate || '';
   const t = Date.parse(base);
   if (!isFinite(t)) return 0;
   return Math.max(0, Math.floor((Date.now() - t) / 86400000));
 }
 
-// 已接单但未开始维修：今天接的是下周的单时，这里会按等待天数标出来
+// 已派工程师但未开始维修：保内「已接单」与保外「报价确认」都归入未开工待办。
 function afAcceptedPending() {
   return afAllOrders()
-    .filter(x => x.kind === 'WN' && x.o.status === '已接单' && !x.o.startDate)
+    .filter(x => {
+      const norm = AFG.normalizeStatus(x.kind, x.o.status);
+      const assigned = !!(x.o.engineer || x.o.repairEngineer);
+      return !x.o.startDate && assigned && ((x.kind === 'WN' && norm === '已接单') || (x.kind === 'NW' && norm === '报价确认'));
+    })
     .map(x => Object.assign({}, x, { days: afWaitDays(x.o) }))
     .sort((a, b) => b.days - a.days);
 }
 
 function renderAcceptedPending(list) {
-  if (!list.length) return '<div style="color:var(--text-secondary);font-size:13px;padding:6px 2px">✅ 暂无「已接单未进行」的工单</div>';
+  if (!list.length) return '<div style="color:var(--text-secondary);font-size:13px;padding:6px 2px">✅ 暂无「未开工」的工单</div>';
   return '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px">' +
     list.slice(0, 24).map(x => {
       const warn = x.days >= 3;
       return `<div style="border:1px solid ${warn ? '#f59e0b' : 'var(--border)'};background:${warn ? '#fffbeb' : '#fff'};border-radius:8px;padding:9px 11px">
-        <div style="font-weight:600;font-size:13px">${afEsc(x.o.id)} · ${afEsc(x.o.engineer || '未指派')}</div>
-        <div style="font-size:12px;color:var(--text-secondary)">${afEsc(x.o.customerName || '—')} · ${afEsc(x.o.barcode || x.o.vehicleInfo || '—')}</div>
+        <div style="font-weight:600;font-size:13px">${afEsc(x.o.id)} · ${afEsc(x.o.engineer || x.o.repairEngineer || '未指派')}</div>
+        <div style="font-size:12px;color:var(--text-secondary)">${afEsc(x.o.customerName || x.o.signedCustomer || '—')} · ${afEsc(x.o.barcode || x.o.vehicleInfo || x.o.plateNumber || '—')}</div>
         <div style="font-size:12px;margin-top:4px;color:${warn ? '#b45309' : 'var(--text-secondary)'};font-weight:${warn ? '700' : '400'}">已等待 ${x.days} 天${warn ? ' · 需跟进' : ''}</div>
         ${x.o.platformNote ? `<div style="font-size:12px;margin-top:5px;padding:5px 7px;background:#f8fafc;border-radius:5px;color:var(--text-secondary)">中台备注：${afEsc(x.o.platformNote)}</div>` : ''}
       </div>`;
@@ -1822,7 +1886,8 @@ function afUnassignedOrders() {
     const kind = x.kind;
     if (kind !== 'WN' && kind !== 'NW') return false;
     if (!AFG.isActive(kind, x.o.status)) return false;
-    return kind === 'WN' ? !x.o.engineer : !x.o.repairEngineer;
+    // 保外历史数据可能只写 engineer；两种字段任一存在都代表已经派工。
+    return !(x.o.engineer || x.o.repairEngineer);
   });
 }
 
@@ -1871,7 +1936,7 @@ function renderAllRows(list) {
   if (!list.length) return '<tr><td colspan="10" style="text-align:center;color:var(--text-secondary);padding:40px">暂无匹配工单</td></tr>';
   return list.map(x => {
     const o = x.o;
-    const status = x.kind === 'U' ? afUnclassifiedStatus(o) : afStatusCell(x.kind, o);
+    const status = x.kind === 'U' ? afEsc(afDisplayStatus(x)) : afStatusCell(x.kind, o);
     // 待分类工单：已派工程师即可先开始维修，工单类型稍后再定。
     // 开始维修优先于「指定类型」；派工/改派仅调度管理员可见。
     const uStatus = o.status || '待归类';
@@ -1917,8 +1982,8 @@ function renderAllOrders() {
     </div>
     <div class="card" style="padding:14px 16px;margin-bottom:16px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-        <div style="font-weight:700">⏳ 已接单未进行 <span style="color:#b45309">${pending.length}</span></div>
-        <div style="font-size:12px;color:var(--text-secondary)">已接单但尚未开始维修；等待超过 3 天高亮提醒</div>
+        <div style="font-weight:700">⏳ 未开工（已派工程师） <span style="color:#b45309">${pending.length}</span></div>
+        <div style="font-size:12px;color:var(--text-secondary)">已指定工程师但尚未开工；等待超过 3 天高亮提醒</div>
       </div>
       ${renderAcceptedPending(pending)}
     </div>
@@ -1971,29 +2036,9 @@ function filterAllCategory(cat) { allCatFilter = cat; applyAllFilter(); }
 function filterAllStatus(v) { allStatusFilter = v; applyAllFilter(); }
 function searchAllOrders(t) { allSearchText = t; applyAllFilter(); }
 
-// 工单编号：跨设备共享后，纯自增编号会撞号（两台设备都生成 WN-000001）。
-// 改为「日期时间 + 序号」的全局唯一格式，老数据既有编号不受影响。
-let _deviceSalt = '';
-function afDeviceSalt() {
-  if (_deviceSalt) return _deviceSalt;
-  try {
-    let s = localStorage.getItem('nj_device_salt');
-    if (!s) {
-      s = Math.random().toString(36).slice(2, 6).toUpperCase();
-      localStorage.setItem('nj_device_salt', s);
-    }
-    _deviceSalt = s;
-  } catch (e) { _deviceSalt = 'XXXX'; }
-  return _deviceSalt;
-}
-
-function nextOrderId(prefix) {
-  APP.idCounters[prefix] = (APP.idCounters[prefix] || 0) + 1;
-  const d = new Date();
-  const p2 = n => String(n).padStart(2, '0');
-  const stamp = String(d.getFullYear()).slice(2) + p2(d.getMonth() + 1) + p2(d.getDate()) + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds());
-  const seq = String(APP.idCounters[prefix]).padStart(4, '0');
-  return (prefix === 'wn' ? 'WN-' : 'NW-') + stamp + '-' + afDeviceSalt() + seq;
+// 所有新建/补号入口统一走同一个日序号生成器。
+function nextOrderId(prefix, dateStr) {
+  return afNextOrderIdForData(APP, prefix, dateStr);
 }
 
 // 待分类工单：派工优先于归类。只写入工程师，工单类型与状态保持「待分类 / 待归类」，
@@ -2138,9 +2183,9 @@ function classifyUnclassified(id, target, opts) {
   if (idx < 0) return showUploadStatus('未找到该未分类工单', 'error');
   const originalId = String(arr[idx].id || id);
   const o = Object.assign({}, arr[idx]);
-  // 先派人后定类型：详情编辑里改过的工程师随单带入台账，保内已有工程师直接置「已接单」。
+  // 先派人后定类型：工程师随单带入台账；保外必须同步到 repairEngineer。
   if (opts.engineer !== undefined) o.engineer = opts.engineer;
-  const hasEng = !!o.engineer;
+  const hasEng = !!(o.engineer || o.repairEngineer);
   // 幂等：旧公共副本把待分类单复活后再次点归类，只清理重复记录，不再生成第二张台账工单。
   const dup = (APP.warrantyOrders || []).concat(APP.nonWarrantyOrders || [])
     .find(x => x && (String(x.classifiedFrom || '') === originalId || String(x.originalUnclassifiedId || '') === originalId));
@@ -2154,7 +2199,7 @@ function classifyUnclassified(id, target, opts) {
     return showUploadStatus('该工单此前已归类为 ' + dup.id + '，已清理重复的待分类记录', 'success');
   }
   if (target === 'WN') {
-    if (!/^(WN-|NJ-)/.test(o.id || '')) o.id = nextOrderId('wn');
+    if (!/^(WN-|NJ-)/.test(o.id || '')) o.id = nextOrderId('wn', o.registerDate);
     o.customerName = o.customerName || o.signedCustomer || '';
     o.vehicleInfo = o.vehicleInfo || o.plateNumber || '';
     o.status = AFG.isKnownStatus('WN', o.status) && AFG.isActive('WN', o.status) ? o.status : (hasEng ? '已接单' : '未派工');
@@ -2162,16 +2207,19 @@ function classifyUnclassified(id, target, opts) {
     o.classifiedFrom = originalId;
     APP.warrantyOrders.push(o);
   } else {
-    if (!/^(NW-)/.test(o.id || '')) o.id = nextOrderId('nw');
+    if (!/^(NW-|NJ-)/.test(o.id || '')) o.id = nextOrderId('nw', o.requestDate || o.registerDate);
     o.signedCustomer = o.signedCustomer || o.customerName || '';
     o.plateNumber = o.plateNumber || o.vehicleInfo || '';
-    // 非售后不走保外报价：已指定工程师时直接进「在修」，与「跳过报价直接派工」口径一致。
-    const nonSales = (o.orderType === '非售后' || o.projectType === '非售后');
+    o.repairEngineer = o.repairEngineer || o.engineer || '';
+    o.engineer = o.engineer || o.repairEngineer || '';
+    // 保外/非售后已派工程师但尚未开工：落在「报价确认」，界面统一显示「未开工」。
+    // 工程师随后点「开工」才进入在修，不再归类即自动开工。
+    const skipQuote = (o.orderType === '非售后' || o.orderType === '保外' || o.projectType === '非售后');
     o.status = (AFG.isKnownStatus('NW', o.status) && AFG.isActive('NW', o.status))
       ? o.status
-      : (nonSales && hasEng ? '在修' : '待客户确认');
+      : (skipQuote && hasEng ? '报价确认' : '待客户确认');
     AFG.appendAudit(o, { action: 'classify', from: '未分类', to: o.status, actor: ME,
-      note: '人工归类为保外' + (nonSales ? '（非售后跳过报价直接派工）' : '') + (hasEng ? '，随单带入工程师 ' + o.engineer : '') });
+      note: '人工归类为保外' + (o.orderType ? '，类型 ' + o.orderType : '') + (skipQuote ? '（免报价，待开工）' : '') + (hasEng ? '，随单带入工程师 ' + o.repairEngineer : '') });
     o.classifiedFrom = originalId;
     APP.nonWarrantyOrders.push(o);
   }
@@ -2241,7 +2289,7 @@ function confirmClassifySkipQuote(id) {
     renderPage();
     return showUploadStatus('该工单此前已归类为 ' + dup.id + '，已清理重复的待分类记录', 'success');
   }
-  const nwId = nextOrderId('nw');
+  const nwId = /^NJ-/.test(o.id || '') ? o.id : nextOrderId('nw', o.requestDate || o.registerDate);
   const flow = AFG.NW_FLOW;
   const nw = Object.assign({}, o, {
     id: nwId,
@@ -2284,7 +2332,7 @@ function sendPendingDigest(manual) {
     return;
   }
   const pending = afAcceptedPending().map(x => ({ id: x.o.id, engineer: x.o.engineer, days: x.days }));
-  if (!pending.length) { if (manual) showUploadStatus('暂无已接单未进行的工单', 'info'); return; }
+  if (!pending.length) { if (manual) showUploadStatus('暂无未开工的工单', 'info'); return; }
   const today = todayStr();
   if (!manual && localStorage.getItem('nj_digest_sent_on') === today) return;
   localStorage.setItem('nj_digest_sent_on', today);
@@ -2593,8 +2641,7 @@ function saveUnclassified(editId) {
     const idx = APP.unclassifiedOrders.findIndex(x => x.id === editId);
     if (idx >= 0) Object.assign(APP.unclassifiedOrders[idx], data);
   } else {
-    APP.idCounters.u = Number(APP.idCounters.u || 0) + 1;
-    data.id = 'U-' + String(APP.idCounters.u).padStart(6, '0');
+    data.id = nextOrderId('u', data.registerDate);
     data.status = '待归类';
     data.statusRaw = '';
     data.category = '未分类';
@@ -2716,11 +2763,11 @@ function afOnOrderTypeChange(sel) {
 }
 
 // 待分类单编辑保存后应显示的业务状态：已指定具体类型就不能再是「待归类」。
-// 口径与 classifyUnclassified 一致：非售后/保外已派工程师直接进「在修」，跳过报价。
+// 保外/非售后已派工程师但未开工时用底层「报价确认」，界面统一显示「未开工」。
 function afUnclassifiedStatusFor(type, hasEng, oldStatus) {
   if (oldStatus === '在修') return '在修';
   if (!type || type === '待分类') return '待归类';
-  if (type === '非售后' || type === '保外') return hasEng ? '在修' : '待客户确认';
+  if (type === '非售后' || type === '保外') return hasEng ? '报价确认' : '待客户确认';
   return hasEng ? '已接单' : '未派工';
 }
 
@@ -2861,10 +2908,7 @@ function saveWarranty(editId) {
     u.dataVersion = DATA_VERSION;
     u.note = (u.note ? u.note + '；' : '') + '建单登记为待分类' +
       (data.engineer ? '（填报工程师：' + data.engineer + '）' : '');
-    if (!u.id) {
-      APP.idCounters.u = Number(APP.idCounters.u || 0) + 1;
-      u.id = 'U-' + String(APP.idCounters.u).padStart(6, '0');
-    }
+    if (!u.id) u.id = nextOrderId('u', u.registerDate);
     AFG.appendAudit(u, {
       action: editId ? 'edit' : 'create', from: editId ? ((prev && prev.status) || '') : '', to: '待归类', actor: ME,
       note: '工单类型选「待分类」' + (u.engineer ? '，已指派工程师 ' + u.engineer : '')
@@ -2887,7 +2931,7 @@ function saveWarranty(editId) {
     const idx = APP.warrantyOrders.findIndex(o => o.id === editId);
     if(idx >= 0) Object.assign(APP.warrantyOrders[idx], data);
   } else {
-    data.id = genId('wn');
+    data.id = genId('wn', data.registerDate);
     data.status = data.engineer ? '已接单' : '未派工';
     data.startDate = '';
     data.completeDate = '';
@@ -3193,7 +3237,7 @@ function saveNonWarranty(editId) {
     const idx = afIndexOfNw(editId);
     if(idx >= 0) Object.assign(APP.nonWarrantyOrders[idx], data);
   } else {
-    data.id = genId('nw');
+    data.id = genId('nw', data.requestDate);
     data.status = '待客户确认';
     data.orderNo = '';
     data.flowTemplateVersion = AFG.NW_FLOW.version;
@@ -4288,11 +4332,8 @@ function afIngestWorkbook(arrayBuffer) {
   // 未分类行：把两侧列头都试着映射一遍，保留原始状态供人工归类时参考
   const U_MAP = Object.assign({}, WN_COLUMN_MAP, NW_COLUMN_MAP);
   const U_DEFAULTS = Object.assign({}, WN_DEFAULTS, NW_DEFAULTS, { id: '', status: '待归类', statusRaw: '', category: '未分类' });
-  // 批量编号：一次递增计数器，避免逐行写盘（大表导入更快）
-  const nextId = (prefix) => {
-    APP.idCounters[prefix]++;
-    return (prefix === 'wn' ? 'WN-' : 'NW-') + String(APP.idCounters[prefix]).padStart(6, '0');
-  };
+  // 批量编号：统一使用 NJ-业务日期-三位日序号；一次导入内也连续递增。
+  const nextId = (prefix, dateStr) => nextOrderId(prefix, dateStr);
 
   for (const sheetName of workbook.SheetNames) {
     const sheet = workbook.Sheets[sheetName];
@@ -4304,7 +4345,7 @@ function afIngestWorkbook(arrayBuffer) {
 
     wn.forEach(row => {
       const mapped = mapRow(row, WN_COLUMN_MAP, WN_DEFAULTS);
-      if (!mapped.id) mapped.id = nextId('wn');
+      if (!mapped.id) mapped.id = nextId('wn', mapped.registerDate);
       afAssignIncomingStatus('WN', mapped, mapped.status);
       newWnData.push(mapped);
       totalWn++;
@@ -4312,7 +4353,7 @@ function afIngestWorkbook(arrayBuffer) {
     nw.forEach(row => {
       const mapped = mapRow(row, NW_COLUMN_MAP, NW_DEFAULTS);
       if (!mapped.seq) mapped.seq = String(newNwData.length + 1);
-      if (!mapped.id) mapped.id = nextId('nw');   // 与保内对齐：保外同样需要内部编号
+      if (!mapped.id) mapped.id = nextId('nw', mapped.requestDate || mapped.registerDate);   // 与保内对齐：保外同样需要内部编号
       afAssignIncomingStatus('NW', mapped, mapped.status);
       newNwData.push(mapped);
       totalNw++;
@@ -4322,9 +4363,8 @@ function afIngestWorkbook(arrayBuffer) {
       const rawStatus = String(mapped.status || '').trim();
       if (!mapped.customerName && !mapped.signedCustomer && !mapped.vehicleInfo &&
           !mapped.plateNumber && !mapped.faultDesc) { skipped++; return; }
-      APP.idCounters.u = (APP.idCounters.u || 0) + 1;
       mapped.sourceId = mapped.id || '';
-      mapped.id = 'U-' + String(APP.idCounters.u).padStart(6, '0');
+      mapped.id = nextOrderId('u', mapped.registerDate || mapped.requestDate);
       mapped.statusRaw = rawStatus;
       mapped.status = '待归类';
       mapped.category = '未分类';
@@ -4448,7 +4488,7 @@ function downloadTemplate() {
     const wnHeaders = Object.keys(WN_COLUMN_MAP);
     const nwHeaders = Object.keys(NW_COLUMN_MAP);
     const wnSample = wnHeaders.map((h, i) =>
-      i === 0 ? 'WN-001' : i === 1 ? '2026-01-01' : i === 2 ? '示例客户A' : (i === 3 ? '张三' : (i === 7 ? '未派工' : (i === 8 ? '李工' : ''))));
+      i === 0 ? 'NJ-' + todayStr().replace(/-/g, '') + '-001' : i === 1 ? '2026-01-01' : i === 2 ? '示例客户A' : (i === 3 ? '张三' : (i === 7 ? '未派工' : (i === 8 ? '李工' : ''))));
     const nwSample = nwHeaders.map((h, i) =>
       i === 0 ? '1' : i === 1 ? '北京' : i === 2 ? 'BX-001' : (i === 3 ? '沪A12345' : (i === 14 ? '待客户确认' : '')));
     const wsWn = XLSX.utils.aoa_to_sheet([wnHeaders, wnSample]);
