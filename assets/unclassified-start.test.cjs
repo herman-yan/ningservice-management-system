@@ -10,7 +10,7 @@
 const { loadPage, group, ok, report } = require('./page-harness.cjs');
 
 const HANDLES = {
-  read: ['APP', 'ME', 'lastDispatchNotice'],
+  read: ['APP', 'ME', 'lastDispatchNotice', 'lastStatusNotice'],
   write: ['ME'],
   fns: [
     'afAllOrders', 'renderAllRows', 'afCanSkipQuote', 'afCanEditStatus',
@@ -67,7 +67,7 @@ const seed = {
   ok('工单类型仍待分类', u2.orderType === '待分类' && u2.category === '未分类');
   ok('仍留在未分类台账', T.APP.warrantyOrders.length === 0 && T.APP.nonWarrantyOrders.length === 0);
   ok('写入 start 留痕', u2.audit.some(a => a.action === 'start' && /开始维修/.test(a.note || '')));
-  ok('触发钉钉提醒且走 U 通道', !!T.lastDispatchNotice && T.lastDispatchNotice.kind === 'U');
+  ok('触发状态更新钉钉提醒且走 U 通道', !!T.lastStatusNotice && T.lastStatusNotice.kind === 'U' && T.lastStatusNotice.to === '在修');
   const rows2 = T.renderAllRows(T.afAllOrders().filter(x => x.kind === 'U'));
   ok('开始维修后该单不再显示开始维修按钮', rowOf(rows2, 'U-000002').indexOf('startUnclassifiedRepair') < 0);
 
