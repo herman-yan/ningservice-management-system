@@ -223,7 +223,7 @@ textarea{width:100%;min-height:88px;resize:vertical;line-height:1.7}
         <div id="planView"></div>
       </div>
     </div>
-    <div class="note">统计口径为<strong>周一至周日</strong>。数据保存在当前浏览器本机，不会自动同步到其他电脑或手机。两位填报人请各自填写对应表格并分别保存；汇总时用「导出全部数据」生成文件，再在汇总设备「导入数据」合并。</div>
+    <div class="note">统计口径为<strong>周一至周日</strong>。数据保存在当前浏览器本机，不会自动同步到其他电脑或手机。两张表分别填写、各自保存；汇总时用「导出全部数据」生成文件，再在汇总设备「导入数据」合并。</div>
   </section>
 
   <!-- ===================== 填写 ===================== -->
@@ -231,7 +231,7 @@ textarea{width:100%;min-height:88px;resize:vertical;line-height:1.7}
     <div class="card">
       <div class="card-h"><div class="card-t">填写 <span id="editWeekLabel" class="card-hint"></span></div><span class="card-hint">两张原表由不同人填写，各自保存，互不影响</span></div>
       <div class="subtabs">
-        <button class="subtab active" data-subtab="service" type="button">① 服务站运营周报<span>表② · 运营填报人</span></button>
+        <button class="subtab active" data-subtab="service" type="button">① 服务站运营周报<span>表② · 运营数据</span></button>
         <button class="subtab" data-subtab="monthly" type="button">② 返修业务周统计<span>表① · 返修填报人</span></button>
       </div>
       <div id="editForm"></div>
@@ -485,9 +485,6 @@ function renderPlans(rec){
   if(!rec){document.getElementById('planView').innerHTML='<div class="empty">本周尚未填写</div>';return}
   var h='';
   h+='<div style="font-size:12px;font-weight:700;color:var(--text-2);margin-bottom:6px">本周问题与改进</div><div class="text-block">'+esc(rec.issues||'未填写')+'</div>';
-  var sp=(rec.support||[]).filter(function(x){return x.desc||x.owner});
-  h+='<div style="font-size:12px;font-weight:700;color:var(--text-2);margin:14px 0 6px">需要总部支持的事项</div>';
-  h+=sp.length?'<table><thead><tr><th>事项</th><th>优先级</th><th>期望时间</th><th>对接人</th></tr></thead><tbody>'+sp.map(function(x){return '<tr><td>'+esc(x.desc)+'</td><td>'+esc(x.priority||'—')+'</td><td>'+esc(x.due||'—')+'</td><td>'+esc(x.owner||'—')+'</td></tr>'}).join('')+'</tbody></table>':'<div class="text-block">无</div>';
   var pl=(rec.plans||[]).filter(function(x){return x.task||x.owner});
   h+='<div style="font-size:12px;font-weight:700;color:var(--text-2);margin:14px 0 6px">下周核心工作计划</div>';
   h+=pl.length?'<table><thead><tr><th>工作内容</th><th>责任人</th><th>计划完成</th><th>完成标准</th></tr></thead><tbody>'+pl.map(function(x){return '<tr><td>'+esc(x.task)+'</td><td>'+esc(x.owner||'—')+'</td><td>'+esc(x.due||'—')+'</td><td>'+esc(x.standard||'—')+'</td></tr>'}).join('')+'</tbody></table>':'<div class="text-block">无</div>';
@@ -504,11 +501,8 @@ function buildServiceForm(){
     '<button type="button" class="btn btn-primary btn-sm" data-action="save-service">保存运营周报</button>'+
     '<button type="button" class="btn btn-outline btn-sm" data-action="copy-prev">从上一周带入上周数值</button>'+
     '<span class="card-hint">只更新本表字段，返修周统计不受影响</span></div>';
-  h+='<div class="form-sec"><h3>① 基础信息</h3><div class="form-grid">'+
-    fld('f_site','站点名称')+fld('f_start','周期开始（周一）','date')+fld('f_end','周期结束（周日）','date')+fld('f_reporter','运营填报人')+
-    '<div class="field"><label for="f_star">站点星级</label><select id="f_star">'+['一星','二星','三星','四星','五星'].map(function(x){return '<option>'+x+'</option>'}).join('')+'</select></div>'+
-    '</div></div>';
-  h+='<div class="form-sec"><h3>② 本周核心运营数据 <span>仅白色输入框需要填写，浅色为自动计算</span></h3><div class="form-grid">'+
+  h+='<div class="note" style="margin:0 0 16px">当前为北京直营站（三星）。填写周期由页面顶部的「上一周 / 下一周 / 本周」切换，选择后再填写并保存。</div>';
+  h+='<div class="form-sec"><h3>① 本周核心运营数据 <span>仅白色输入框需要填写，浅色为自动计算</span></h3><div class="form-grid">'+
     fld('f_headcount','站内总人数','number','人')+fld('f_engineers','工程师人数','number','人')+
     fld('f_orders','本周总接单数','number','单')+fld('f_completed','完成工单总数','number','单')+
     fld('f_warrantyRevenue','保内营收','number','元')+fld('f_outWarrantyRevenue','保外营收','number','元')+
@@ -517,12 +511,11 @@ function buildServiceForm(){
     fld('f_inRepair','当前在修单','number','单')+fld('f_gss','GSS 绩效评分','number','分')+
     fld('f_intakeCount','进场台次（可选）','number','台')+fld('f_repairCount','返修台次（可选）','number','台')+
     '</div><div class="derived"><div class="derived-t">自动计算结果</div><div class="derived-g" id="derivedBox"></div></div></div>';
-  h+='<div class="form-sec"><h3>③ 上周数值 <span>用于环比；新建周报时自动从上一周带入</span></h3><div class="form-grid">'+
+  h+='<div class="form-sec"><h3>② 上周数值 <span>用于环比；新建周报时自动从上一周带入</span></h3><div class="form-grid">'+
     PREV_KEYS.map(function(k){var lb={'headcount':'站内总人数','engineers':'工程师人数','orders':'总接单数','completed':'完成工单数','warrantyRevenue':'保内营收','outWarrantyRevenue':'保外营收','valueAdded':'增值产值','unsettled':'已竣工未结算','monthReceived':'当月回款','complaints':'投诉数量','inRepair':'当前在修单','gss':'GSS 评分'}[k];
       return fld('p_'+k,'上周 · '+lb,'number')}).join('')+'</div></div>';
-  h+='<div class="form-sec"><h3>④ 问题、计划与备注</h3>'+
+  h+='<div class="form-sec"><h3>③ 问题、计划与备注</h3>'+
     '<div class="field"><label>本周工作遇到的问题及改进建议</label><textarea id="f_issues"></textarea></div>'+
-    '<div style="font-size:12px;font-weight:700;margin:14px 0 7px">需要总部支持的事项</div><div id="supportRows"></div><button type="button" class="btn btn-outline btn-sm" data-action="add-support">+ 添加事项</button>'+
     '<div style="font-size:12px;font-weight:700;margin:16px 0 7px">下周核心工作计划</div><div id="planRows"></div><button type="button" class="btn btn-outline btn-sm" data-action="add-plan">+ 添加计划</button>'+
     '<div class="field" style="margin-top:16px"><label>其他备注（安全 / 合规 / 运营特殊事项）</label><textarea id="f_otherNotes"></textarea></div></div>';
   h+='<div class="btn-row" style="margin-top:18px"><button type="button" class="btn btn-primary" data-action="save-service">保存运营周报</button></div>';
@@ -533,7 +526,7 @@ function buildMonthlyForm(){
   var h='<div class="btn-row" style="margin-bottom:16px">'+
     '<button type="button" class="btn btn-primary btn-sm" data-action="save-monthly">保存返修周统计</button>'+
     '<span class="card-hint">只更新本表字段，运营周报不受影响</span></div>';
-  h+='<div class="note" style="margin:0 0 16px">此表对应《宁家北京返修业务统计表》，由返修填报人单独填写。归属周期为 '+cnDate(s)+' - '+cnDate(e)+'；如需调整周期，请到「服务站运营周报」标签页修改并保存。</div>';
+  h+='<div class="note" style="margin:0 0 16px">此表对应《宁家北京返修业务统计表》，由返修填报人单独填写。归属周期为 '+cnDate(s)+' - '+cnDate(e)+'；如需调整周期，请用页面顶部的「上一周 / 下一周 / 本周」切换。</div>';
   h+='<div class="form-sec"><h3>报告信息</h3><div class="form-grid">'+
     fld('f_month','报告周（如 12月7日-12月13日）')+fld('f_monthReporter','返修填报人')+'</div></div>';
   h+='<div class="form-sec"><h3>按业务类别 <span>接单 / 完工 / 产值 / 报单 / 回款</span></h3><div id="catRows"></div><button type="button" class="btn btn-outline btn-sm" data-action="add-cat">+ 添加业务类别</button></div>';
@@ -569,9 +562,8 @@ function renderDyn(rec){
 }
 function mini(id,label,v,type){var s=(v===null||v===undefined)?'':String(v);return '<div class="mini-field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+(type||'number')+'" '+(type==='number'?'step="any" min="0" ':'')+'value="'+esc(s)+'"></div>'}
 function fillForm(rec){
-  SIMPLE.forEach(function(k){inp('f_'+k,rec[k])});inp('f_start',rec.start);inp('f_end',rec.end);
+  SIMPLE.forEach(function(k){inp('f_'+k,rec[k])});
   inp('f_month',rec.monthly&&rec.monthly.month);inp('f_monthReporter',rec.monthly&&rec.monthly.reporter);
-  inp('f_star',rec.star||'三星');var sel=document.getElementById('f_star');if(sel)sel.value=rec.star||'三星';
   PREV_KEYS.forEach(function(k){inp('p_'+k,rec.prev&&rec.prev[k])});
   renderDyn(rec);updateDerived();
 }
@@ -579,13 +571,10 @@ function baseRec(){var old=getRec(curStart);return old?JSON.parse(JSON.stringify
 function collectServiceForm(){
   var r=baseRec();
   SIMPLE.forEach(function(k){var el=document.getElementById('f_'+k);if(el)r[k]=el.value});
-  var fs=document.getElementById('f_start'),fe=document.getElementById('f_end');
-  r.start=fs&&fs.value?fs.value:(r.start||curStart);r.end=fe&&fe.value?fe.value:weekEnd(r.start);
-  var st=document.getElementById('f_star');r.star=st?st.value:(r.star||'三星');
+  r.start=curStart;r.end=weekEnd(curStart);
   r.prev={};PREV_KEYS.forEach(function(k){var el=document.getElementById('p_'+k);r.prev[k]=el?el.value:''});
-  var sup=[],i3=0;while(document.getElementById('sup_'+i3+'_desc')){sup.push({desc:val('sup_'+i3+'_desc'),priority:val('sup_'+i3+'_priority'),due:val('sup_'+i3+'_due'),owner:val('sup_'+i3+'_owner'),note:val('sup_'+i3+'_note')});i3++}
   var pl=[],i4=0;while(document.getElementById('plan_'+i4+'_task')){pl.push({task:val('plan_'+i4+'_task'),owner:val('plan_'+i4+'_owner'),due:val('plan_'+i4+'_due'),standard:val('plan_'+i4+'_standard'),note:val('plan_'+i4+'_note')});i4++}
-  r.support=sup;r.plans=pl;r.serviceUpdatedAt=new Date().toISOString();r.updatedAt=r.serviceUpdatedAt;return r;
+  r.plans=pl;r.serviceUpdatedAt=new Date().toISOString();r.updatedAt=r.serviceUpdatedAt;return r;
 }
 function collectMonthlyForm(){
   var r=baseRec(),cats=[],i=0;
@@ -616,9 +605,9 @@ function onFormInput(){updateDerived();clearTimeout(draftTimer);draftTimer=setTi
 function renderHistory(){
   var keys=Object.keys(DB.weeks).sort().reverse();
   if(!keys.length){document.getElementById('historyTable').innerHTML='<div class="empty">还没有保存过周报</div>';return}
-  var h='<table><thead><tr><th>周期（周一 - 周日）</th><th>运营填报人</th><th>返修填报人</th><th>接单数</th><th>完成数</th><th>总产值</th><th>更新时间</th><th>操作</th></tr></thead><tbody>';
+  var h='<table><thead><tr><th>周期（周一 - 周日）</th><th>返修填报人</th><th>接单数</th><th>完成数</th><th>总产值</th><th>更新时间</th><th>操作</th></tr></thead><tbody>';
   keys.forEach(function(k){var r=DB.weeks[k],m=calc(r).cur;
-    h+='<tr><td>'+cnDate(r.start)+' - '+cnDate(r.end||weekEnd(r.start))+'</td><td>'+esc(r.reporter||'—')+'</td><td>'+esc(r.monthly&&r.monthly.reporter||'—')+'</td><td class="num">'+n2(m.orders)+'</td><td class="num">'+n2(m.completed)+'</td><td class="num">'+moneyShort(m.totalOutput)+'</td><td>'+esc((r.updatedAt||'').slice(0,16).replace('T',' '))+'</td>'+
+    h+='<tr><td>'+cnDate(r.start)+' - '+cnDate(r.end||weekEnd(r.start))+'</td><td>'+esc(r.monthly&&r.monthly.reporter||'—')+'</td><td class="num">'+n2(m.orders)+'</td><td class="num">'+n2(m.completed)+'</td><td class="num">'+moneyShort(m.totalOutput)+'</td><td>'+esc((r.updatedAt||'').slice(0,16).replace('T',' '))+'</td>'+
       '<td><button class="btn btn-outline btn-sm" data-action="open-week" data-k="'+k+'" style="margin-right:5px">查看</button><button class="btn btn-outline btn-sm" data-action="export-week" data-k="'+k+'" style="margin-right:5px">导出</button><button class="btn btn-danger btn-sm" data-action="del-week" data-k="'+k+'">删除</button></td></tr>'});
   document.getElementById('historyTable').innerHTML=h+'</tbody></table>';
 }
@@ -645,9 +634,6 @@ document.addEventListener('click',function(e){
   if(a==='save-service'||a==='save-monthly'){
     var r=a==='save-service'?collectServiceForm():collectMonthlyForm();
     if(a==='save-service'){
-      if(!parseD(r.start)||parseD(r.start).getDay()!==1){toast('周期开始日期必须是周一');return}
-      if(!parseD(r.end)||parseD(r.end).getDay()!==0){toast('周期结束日期必须是周日');return}
-      if(parseD(r.end)<parseD(r.start)){toast('周期结束日期不能早于开始日期');return}
       var bad=false;
       ['engineers','orders','completed','headcount'].forEach(function(f){if(r[f]!==''&&Number(r[f])<0)bad=true});
       if(bad){toast('人数、接单数、完成数不能为负数');return}
