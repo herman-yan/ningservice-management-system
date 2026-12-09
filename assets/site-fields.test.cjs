@@ -31,7 +31,7 @@ const HANDLES = {
   fns: ['siteFieldsHtml', 'readSiteFields', 'siteFieldsDetailHtml', 'SITE_INFO_FIELDS',
     'openWarrantyForm', 'saveWarranty', 'openNonWarrantyForm', 'saveNonWarranty',
     'openUnclassifiedForm', 'saveUnclassified', 'viewWarranty', 'viewNonWarranty',
-    'afOpenLinkedOrder', 'afToggleMenu', 'afCloseMenu', 'afCanEnter']
+    'afOpenLinkedOrder', 'afToggleMenu', 'afCloseMenu', 'afToggleSidebar', 'afSetSidebarCollapsed', 'switchPage', 'afCanEnter']
 };
 
 const { els, T, runError, get, ctx } = loadPage('work-order/index.html', Object.assign({ storage: seed }, HANDLES));
@@ -146,26 +146,52 @@ ok('无查询参数时深链不做任何事', () => {
   assert.strictEqual(T.afOpenLinkedOrder(), false);
 });
 
-ok('手机菜单开合切换 class 与遮罩', () => {
-  T.afToggleMenu();
+ok('侧栏默认折叠，电脑手机共用按钮可展开收起', () => {
+  assert.ok(ctx.document.body.classList.contains('sidebar-collapsed'));
+  assert.strictEqual(get('sidebarCollapseToggle').title, '展开控制栏');
+  T.afToggleSidebar();
+  assert.ok(!ctx.document.body.classList.contains('sidebar-collapsed'));
   assert.ok(els.get('appSidebar').classList.contains('open'));
   assert.ok(els.get('sidebarBackdrop').classList.contains('show'));
+  assert.strictEqual(get('sidebarCollapseToggle').title, '收起控制栏');
   T.afCloseMenu();
+  assert.ok(ctx.document.body.classList.contains('sidebar-collapsed'));
   assert.ok(!els.get('appSidebar').classList.contains('open'));
   assert.ok(!els.get('sidebarBackdrop').classList.contains('show'));
 });
 
-ok('恢复原有左侧固定控制栏（窄屏不再抽屉化）', () => {
+ok('旧手机菜单入口复用新折叠逻辑', () => {
+  T.afToggleMenu();
+  assert.ok(!ctx.document.body.classList.contains('sidebar-collapsed'));
+  T.afToggleMenu();
+  assert.ok(ctx.document.body.classList.contains('sidebar-collapsed'));
+});
+
+ok('电脑选菜单保持展开，手机选菜单自动收起', () => {
+  ctx.matchMedia = () => ({ matches: false });
+  T.afSetSidebarCollapsed(false);
+  T.switchPage('dashboard');
+  assert.ok(!ctx.document.body.classList.contains('sidebar-collapsed'));
+  ctx.matchMedia = () => ({ matches: true });
+  T.switchPage('allorders');
+  assert.ok(ctx.document.body.classList.contains('sidebar-collapsed'));
+  delete ctx.matchMedia;
+});
+
+ok('手机折叠为 52px，展开覆盖内容且桌面折叠为 64px', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'work-order', 'index.html'), 'utf8');
+  assert.ok(html.includes('--sidebar-collapsed-w: 64px'));
+  assert.ok(html.includes('<body class="sidebar-collapsed">'));
+  assert.ok(html.includes('body.sidebar-collapsed #identityBar .idp-meta'));
   const a = html.indexOf('@media (max-width: 768px)');
   const b = html.indexOf('@media (min-width: 769px)');
   assert.ok(a >= 0 && b > a);
   const block = html.slice(a, b);
-  assert.ok(block.includes('--sidebar-w: 180px'));
-  assert.ok(block.includes('width: 180px'));
-  assert.ok(block.includes('.main { margin-left: 180px'));
-  assert.ok(block.includes('.menu-toggle, .sidebar-backdrop { display: none !important; }'));
-  assert.ok(!block.includes('translateX(-100%)'), '不应再使用抽屉位移动画');
+  assert.ok(block.includes('--sidebar-collapsed-w: 52px'));
+  assert.ok(block.includes('body.sidebar-collapsed .sidebar { width: 52px'));
+  assert.ok(block.includes('body:not(.sidebar-collapsed) .sidebar-backdrop'));
+  assert.ok(block.includes('margin-left: 52px'));
+  assert.ok(!block.includes('translateX(-100%)'), '不使用整栏位移，保留折叠图标入口');
 });
 
 ok('管理员左侧导航始终完整显示', () => {
