@@ -5,6 +5,8 @@
  * ③ 编辑未分类复用建单完整表单；
  * ④ 反复打开弹窗时滚动位置归零，不再出现「只显示下半段」。
  */
+const fs = require('fs');
+const path = require('path');
 const { loadPage, group, ok, report } = require('./page-harness.cjs');
 
 const seed = {
@@ -76,6 +78,13 @@ const seed = {
   content.scrollTop = 220;
   T.closeModal();
   ok('关闭弹窗后内容滚动归零', content.scrollTop === 0);
+
+  group('6. 弹窗防误关');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'work-order', 'index.html'), 'utf8');
+  ok('空白遮罩没有绑定关闭事件', !/modalOverlay['"]\)\.addEventListener\(['"]click/.test(source));
+  ok('Esc 不再关闭工单弹窗', !/e\.key\s*===\s*['"]Escape['"][\s\S]{0,120}closeModal/.test(source));
+  ok('右上角叉号与底部取消仍显式调用关闭', source.indexOf('class="modal-close" onclick="closeModal()"') >= 0 &&
+    source.indexOf('class="btn btn-outline" onclick="closeModal()"') >= 0);
 
   const failed = report('create/edit modal');
   process.exitCode = failed ? 1 : 0;

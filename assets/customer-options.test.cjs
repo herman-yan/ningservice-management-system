@@ -49,7 +49,9 @@ ok('新建保内工单客户名可输入并按历史名单模糊提示', () => {
   assert.ok(html.indexOf('<input class="form-input" id="f_wn_customerName" list="wnCustomerList"') >= 0, '不是可输入客户框');
   assert.ok(html.indexOf('<datalist id="wnCustomerList">') >= 0, '缺少历史客户模糊提示');
   assert.ok(html.indexOf('来广营，理想') >= 0, '候选未进入模糊提示');
-  assert.ok(html.indexOf('Barcode号（12位，选填）') >= 0, '车辆字段未改为选填Barcode号');
+  assert.ok(html.indexOf('车辆信息（Barcode/车牌号/VIN）') >= 0, '车辆字段未支持三种溯源信息');
+  assert.ok(html.indexOf('placeholder="Barcode / 车牌号 / VIN（选填）"') >= 0, '车辆字段提示未更新');
+  assert.ok(html.indexOf('maxlength="12"') < 0 && html.indexOf('inputmode="numeric"') < 0, '仍有12位纯数字限制');
   assert.ok(html.indexOf('f_wn_gssOrderNo') < 0, 'GSS工单号仍在建单表单');
   assert.ok(html.indexOf('id="f_wn_platformNote"') >= 0, '新建表单缺少备注框');
 });

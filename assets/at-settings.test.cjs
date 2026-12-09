@@ -11,7 +11,7 @@ async function ok(name, fn) {
 function baseData() {
   return {
     warrantyOrders: [
-      { id: 'WN-000001', registerDate: '2026-11-10', customerName: '北京奔驰', vehicleInfo: '京A00001', faultDesc: '检测', status: '未派工', engineer: '' }
+      { id: 'WN-000001', registerDate: '2026-11-10', customerName: '北京奔驰', vehicleInfo: '京A00001', barcode: '123456789012', faultDesc: '检测', status: '未派工', engineer: '' }
     ],
     nonWarrantyOrders: [],
     unclassifiedOrders: [],
@@ -23,7 +23,7 @@ function baseData() {
 const HANDLES = {
   read: ['APP', 'ME', 'atDirCache', 'atNamesCache'],
   fns: ['renderAllOrders', 'openNewOrderChooser', 'openUnclassifiedForm', 'saveUnclassified',
-    'openWarrantyForm', 'openNonWarrantyForm', 'saveWarranty', 'openAtSettings', 'renderAtSettingsModal',
+    'openWarrantyForm', 'openNonWarrantyForm', 'saveWarranty', 'viewWarranty', 'openAtSettings', 'renderAtSettingsModal',
     'saveAtSettings', 'testAtNotice', 'pushDispatchNotice', 'retryDispatchNotice']
 };
 
@@ -60,7 +60,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
     H.T.saveUnclassified('');
     const o = H.T.APP.unclassifiedOrders[0];
     assert.ok(o, '未写入未分类台账');
-    assert.strictEqual(o.id, 'U-000001');
+    assert.ok(/^NJ-\d{8}-001$/.test(o.id), '新编号应为 NJ-日期-001，实际 ' + o.id);
     assert.strictEqual(o.status, '待归类');
     assert.strictEqual(o.source, '手工新建');
     assert.strictEqual(o.vehicleInfo, '');
@@ -76,22 +76,42 @@ const tick = () => new Promise(r => setTimeout(r, 0));
     H.T.saveWarranty('');
     const u = H.T.APP.unclassifiedOrders[H.T.APP.unclassifiedOrders.length - 1];
     assert.strictEqual(H.T.APP.warrantyOrders.length, wnBefore, '不应写入保内台账');
-    assert.strictEqual(u.id, 'U-000002');
+    assert.ok(/^NJ-\d{8}-002$/.test(u.id), '同日第二单应为 002，实际 ' + u.id);
     assert.strictEqual(u.status, '待归类');
     assert.strictEqual(u.orderType, '待分类');
     assert.strictEqual(u.vehicleInfo, '');
     assert.strictEqual(u.source, '手工新建');
-    assert.ok(H.store.station_mgmt_data.indexOf('U-000002') >= 0, '未落盘');
+    assert.ok(H.store.station_mgmt_data.indexOf(u.id) >= 0, '未落盘');
     // 伪 DOM 不会随弹窗重建元素，后续用例需把选项恢复默认
     H.setInput('f_wn_orderType', 'EU5检测');
   });
-  await ok('三类表单车辆字段均为选填', () => {
+  await ok('三类表单车辆字段均为选填且支持Barcode/车牌号/VIN', () => {
     H.T.openWarrantyForm();
-    assert.ok(H.get('modalContent').innerHTML.indexOf('Barcode号（12位，选填）') >= 0);
+    const wn = H.get('modalContent').innerHTML;
+    assert.ok(wn.indexOf('车辆信息（Barcode/车牌号/VIN）') >= 0);
+    assert.ok(wn.indexOf('maxlength="12"') < 0 && wn.indexOf('inputmode="numeric"') < 0);
     H.T.openNonWarrantyForm();
     assert.ok(H.get('modalContent').innerHTML.indexOf('车牌号（选填）') >= 0);
     H.T.openUnclassifiedForm();
-    assert.ok(H.get('modalContent').innerHTML.indexOf('车辆信息（选填）') >= 0);
+    assert.ok(H.get('modalContent').innerHTML.indexOf('车辆信息（Barcode/车牌号/VIN）') >= 0);
+  });
+  await ok('编辑录入17位VIN后同步兼容字段且详情不显示旧Barcode', () => {
+    const vin = 'LSVABCDE987654321';
+    H.T.openWarrantyForm('WN-000001');
+    H.setInput('f_wn_customerName', '北京奔驰');
+    H.setInput('f_wn_vehicleInfo', vin);
+    H.setInput('f_wn_orderType', 'EU5检测');
+    H.setInput('f_wn_faultDesc', '检测');
+    H.setInput('f_wn_engineer', '');
+    H.T.saveWarranty('WN-000001');
+    const o = H.T.APP.warrantyOrders.find(x => x.id === 'WN-000001');
+    assert.strictEqual(vin.length, 17);
+    assert.strictEqual(o.vehicleInfo, vin);
+    assert.strictEqual(o.barcode, vin);
+    H.T.viewWarranty(o.id);
+    const html = H.get('modalContent').innerHTML;
+    assert.ok(html.indexOf('车辆信息（Barcode/车牌号/VIN）') >= 0);
+    assert.ok(html.indexOf(vin) >= 0 && html.indexOf('123456789012') < 0);
   });
   await ok('只读岗位不能打开新建入口', () => {
     H.T.ME.role = 'AUDITOR';

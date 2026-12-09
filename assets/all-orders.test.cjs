@@ -15,7 +15,7 @@ const seed = {
       { id: 'WN-000002', registerDate: '2026-11-11', customerName: '北汽越分', vehicleInfo: '京A00002', faultDesc: '检修', status: '在修', engineer: '罗永豪' }
     ],
     nonWarrantyOrders: [
-      { id: 'NW-000001', requestDate: '2026-11-12', signedCustomer: '理想来广营', plateNumber: '京B00001', faultDesc: '电池包', status: '报价确认', repairEngineer: '' }
+      { id: 'NW-000001', requestDate: '2026-11-12', signedCustomer: '理想来广营', plateNumber: '京B00001', barcode: 'BARCODE-TRACE-001', vin: 'VINTRACE000000001', faultDesc: '电池包', status: '报价确认', repairEngineer: '' }
     ],
     unclassifiedOrders: [
       { id: 'U-000001', customerName: '来源不明客户', vehicleInfo: '京C00001', faultDesc: '未识别行', status: '待归类', statusRaw: '未知状态' }
@@ -29,7 +29,8 @@ const HANDLES = {
   read: ['APP', 'ME', 'currentPage'],
   fns: ['renderAllOrders', 'afAllOrders', 'afAcceptedPending', 'afWaitDays', 'afUnclassified',
     'classifyUnclassified', 'classifySheetRows', 'afCommitImport', 'filterAllCategory',
-    'applyAllFilter', 'customerOptionsHtml', 'renderAllRows', 'afSortByRegisterDateDesc']
+    'applyAllFilter', 'customerOptionsHtml', 'renderAllRows', 'afSortByRegisterDateDesc',
+    'searchAllOrders', 'searchWarranty', 'searchNonWarranty']
 };
 
 const { els, T, store, runError } = loadPage('work-order/index.html', Object.assign({ storage: seed }, HANDLES));
@@ -79,6 +80,24 @@ ok('分类筛选生效', () => {
   assert.ok(body.indexOf('U-000001') >= 0);
   assert.ok(body.indexOf('WN-000001') < 0);
   T.filterAllCategory('全部');
+});
+ok('总览可按Barcode或VIN追溯车辆源头', () => {
+  T.searchAllOrders('BARCODE-TRACE-001');
+  let body = els.get('allTableBody').innerHTML;
+  assert.ok(body.indexOf('NW-000001') >= 0 && body.indexOf('WN-000001') < 0);
+  T.searchAllOrders('VINTRACE000000001');
+  body = els.get('allTableBody').innerHTML;
+  assert.ok(body.indexOf('NW-000001') >= 0 && body.indexOf('WN-000001') < 0);
+  T.searchAllOrders('');
+});
+ok('保内与保外独立列表也支持车辆信息检索', () => {
+  T.searchWarranty('京A00001');
+  assert.ok(els.get('wnTableBody').innerHTML.indexOf('WN-000001') >= 0);
+  assert.ok(els.get('wnTableBody').innerHTML.indexOf('WN-000002') < 0);
+  T.searchWarranty('');
+  T.searchNonWarranty('VINTRACE000000001');
+  assert.ok(els.get('nwTableBody').innerHTML.indexOf('NW-000001') >= 0);
+  T.searchNonWarranty('');
 });
 ok('导入无法判定的行进入未分类', () => {
   const mixed = [
