@@ -174,6 +174,7 @@
   var opts = {
     pageName: '',
     getNames: function () { return []; },
+    syncAccounts: null,
     onEnter: function () {},
     onLeave: function () {}
   };
@@ -309,12 +310,15 @@
     return '<div class="njg-card">' + body + '</div>';
   }
 
-  function renderGate() {
+  function renderGate(preservePwd) {
     injectStyle();
     var el = gateEl();
     if (!el) return;
+    var oldPwd = preservePwd && mode === 'login' && doc.getElementById('njgLoginPwd')
+      ? String(doc.getElementById('njgLoginPwd').value || '') : null;
     el.innerHTML = gateHtml();
     try {
+      if (oldPwd !== null) doc.getElementById('njgLoginPwd').value = oldPwd;
       if (mode === 'bootstrap') {
         var bn = doc.getElementById('njgBootName');
         var bp = doc.getElementById('njgBootPwd');
@@ -363,6 +367,14 @@
     return boot.picked;
   }
 
+  function finishLogin(name, pwd) {
+    var r = AUTH.verify(name, pwd);
+    if (!r.ok) { login.err = reasonMsg(r.reason); renderGate(); return r; }
+    login.err = '';
+    enter(name);
+    return r;
+  }
+
   function submitLogin() {
     var name = currentLoginName();
     if (!name) { login.err = '请输入或选择你的姓名'; renderGate(); return; }
@@ -370,9 +382,20 @@
     var pwd = inp ? String(inp.value || '') : '';
     if (!pwd) { login.err = '请输入登录口令'; renderGate(); return; }
     var r = AUTH.verify(name, pwd);
-    if (!r.ok) { login.err = reasonMsg(r.reason); renderGate(); return; }
-    login.err = '';
-    enter(name);
+    // 管理员刚在另一台设备授权时，本机可能还只有旧名单。查无此人时先强制同步一次，
+    // 再用同一姓名和口令重试；网络失败仍按原结果提示，不影响已有账号登录。
+    if (!r.ok && r.reason === 'no-account' && opts.syncAccounts && !login.syncing) {
+      login.syncing = true;
+      login.err = '正在同步最新账号名单…';
+      renderGate();
+      return Promise.resolve().then(function () { return opts.syncAccounts(); }).catch(function () { return null; }).then(function () {
+        login.syncing = false;
+        // 同步期间用户若已改名，不擅自用旧姓名登录；口令只留在本次调用的闭包中。
+        if (currentLoginName() !== name) return { ok: false, reason: 'input-changed' };
+        return finishLogin(name, pwd);
+      });
+    }
+    return finishLogin(name, pwd);
   }
 
   function enter(name) {
@@ -681,6 +704,7 @@
       options = options || {};
       if (options.pageName) opts.pageName = options.pageName;
       if (options.getNames) opts.getNames = options.getNames;
+      if (options.syncAccounts) opts.syncAccounts = options.syncAccounts;
       if (options.onEnter) opts.onEnter = options.onEnter;
       if (options.onLeave) opts.onLeave = options.onLeave;
       return GATE;
@@ -699,6 +723,8 @@
       return GATE;
     },
 
+    // 后台拉到新账号后只刷新登录名单，保留用户正在输入的姓名与错误提示。
+    refresh: function () { if (GATE.isLocked()) renderGate(true); return GATE; },
     current: function () { return cur ? { name: cur.name, role: cur.role, admin: !!cur.admin } : null; },
     isAdmin: function () { return !!(cur && cur.admin); },
     mode: function () { return mode; },

@@ -142,6 +142,42 @@ ok('pull 公共副本为空时不覆盖本机', async () => {
   assert.strictEqual(JSON.parse(st.getItem('station_mgmt_data')).warrantyOrders[0].id, 'WN-1');
 });
 
+ok('applyToLocal 云端是已初始化的空账时同步清空本机旧单（清空=所有设备清空）', () => {
+  const st = mkStore({
+    station_mgmt_data: JSON.stringify({ warrantyOrders: [{ id: 'WN-1' }], nonWarrantyOrders: [{ id: 'NW-1' }], unclassifiedOrders: [{ id: 'U-1' }] }),
+    nj_accounts: JSON.stringify({ version: 1, accounts: [{ name: '赵轩', role: 'ADMIN' }] })
+  });
+  const r = S.applyToLocal(st, {
+    station_mgmt_data: { warrantyOrders: [], nonWarrantyOrders: [], unclassifiedOrders: [], engineers: ['刘珍'], reporters: [], idCounters: {} },
+    nj_accounts: [{ name: '赵轩', role: 'ADMIN' }],
+    af_namebook: { extra: [], hidden: [] }
+  });
+  assert.strictEqual(r.orders, true);
+  const local = JSON.parse(st.getItem('station_mgmt_data'));
+  assert.strictEqual(local.warrantyOrders.length, 0);
+  assert.strictEqual(local.nonWarrantyOrders.length, 0);
+  assert.strictEqual(local.unclassifiedOrders.length, 0);
+  // 账号与名单配置不因清空工单而丢失
+  assert.strictEqual(JSON.parse(st.getItem('nj_accounts')).accounts[0].name, '赵轩');
+  assert.deepStrictEqual(local.engineers, ['刘珍']);
+});
+
+ok('pull 云端空账同步清空本机，但账号库为空时仍保留本机预置管理员', async () => {
+  const st = mkStore({
+    station_mgmt_data: JSON.stringify({ warrantyOrders: [{ id: 'WN-1' }] }),
+    nj_accounts: JSON.stringify({ version: 1, accounts: [{ name: '赵轩', role: 'ADMIN' }] })
+  });
+  const fake = async () => ({ ok: true, status: 200, json: async () => ({
+    ok: true, hasData: true, rev: 142, updatedAt: NOW,
+    data: { station_mgmt_data: { warrantyOrders: [], nonWarrantyOrders: [], unclassifiedOrders: [] }, nj_accounts: [], af_namebook: {} }
+  }) });
+  const r = await S.pull(st, { fetchImpl: fake });
+  assert.strictEqual(r.hasData, true);
+  assert.strictEqual(r.applied.orders, true);
+  assert.strictEqual(JSON.parse(st.getItem('station_mgmt_data')).warrantyOrders.length, 0);
+  assert.strictEqual(JSON.parse(st.getItem('nj_accounts')).accounts[0].name, '赵轩');
+});
+
 ok('push 发送打包数据并返回服务端版本', async () => {
   const st = mkStore({ station_mgmt_data: { warrantyOrders: [{ id: 'WN-1' }] }, nj_accounts: [], af_namebook: {} });
   let sent = null;
@@ -209,6 +245,52 @@ ok('stripDeleted 无墓碑时原样返回', () => {
   const orders = { unclassifiedOrders: [{ id: 'U-1' }], engineers: ['刘珍'] };
   assert.strictEqual(S.stripDeleted(orders, null), orders);
   assert.strictEqual(S.stripDeleted(orders, {}).unclassifiedOrders.length, 1);
+});
+
+ok('accountsOnly 只覆盖账号，不在登录前写入工单和名单', () => {
+  const st = mkStore({
+    station_mgmt_data: { warrantyOrders: [{ id: 'LOCAL-1' }] },
+    nj_accounts: { version: 1, accounts: [{ name: '赵轩', role: 'ADMIN' }] },
+    af_namebook: { extra: ['本机名单'], hidden: [] }
+  });
+  const r = S.applyToLocal(st, {
+    station_mgmt_data: { warrantyOrders: [{ id: 'CLOUD-1' }] },
+    nj_accounts: [{ name: '杨国志', role: 'TECHNICIAN', active: true, pwd: { salt: 's', hash: 'h' } }],
+    af_namebook: { extra: ['云端名单'], hidden: [] }
+  }, { accountsOnly: true });
+  assert.deepStrictEqual(r, { orders: false, accounts: true, namebook: false });
+  assert.strictEqual(JSON.parse(st.getItem('station_mgmt_data')).warrantyOrders[0].id, 'LOCAL-1');
+  assert.strictEqual(JSON.parse(st.getItem('af_namebook')).extra[0], '本机名单');
+  assert.strictEqual(JSON.parse(st.getItem('nj_accounts')).accounts[0].name, '杨国志');
+});
+
+ok('pullAccounts 把云端新授权账号落到本机并保留账号库结构', async () => {
+  const st = mkStore({ nj_accounts: { version: 1, accounts: [{ name: '赵轩', role: 'ADMIN' }] } });
+  const fake = async () => ({ ok: true, status: 200, json: async () => ({
+    ok: true, hasData: true, rev: 146,
+    data: { data: {
+      station_mgmt_data: { warrantyOrders: [{ id: 'DONT-WRITE' }] },
+      nj_accounts: [
+        { name: '赵轩', role: 'ADMIN', active: true },
+        { name: '杨国志', role: 'TECHNICIAN', active: true, pwd: { salt: 's', hash: 'h' } }
+      ],
+      af_namebook: { extra: [], hidden: [] }
+    } }
+  }) });
+  const r = await S.pullAccounts(st, { fetchImpl: fake });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.applied.accounts, true);
+  assert.strictEqual(r.applied.orders, false);
+  assert.strictEqual(st.getItem('station_mgmt_data'), null);
+  assert.deepStrictEqual(JSON.parse(st.getItem('nj_accounts')).accounts.map(a => a.name), ['赵轩', '杨国志']);
+});
+
+ok('pullAccounts 网络失败时保留本机账号供离线登录', async () => {
+  const st = mkStore({ nj_accounts: { version: 1, accounts: [{ name: '赵轩', role: 'ADMIN' }] } });
+  const fake = async () => ({ ok: false, status: 503 });
+  const r = await S.pullAccounts(st, { fetchImpl: fake });
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(JSON.parse(st.getItem('nj_accounts')).accounts[0].name, '赵轩');
 });
 
 // 异步用例用队列串行执行，保证统计完成后再退出
