@@ -144,7 +144,17 @@
   };
 
   // 状态归桶：以护栏状态机 CETT-WN-FLOW-v2 / CETT-NW-FLOW-v2 为准，另兼容历史口径别名
-  var LEGACY_ALIAS = { '关闭工单': '已关单', '维修中': '在修', '已完成': '维修完成', '待派工': '未派工' };
+  var LEGACY_ALIAS = {
+    '维修中': '在修', '已完成': '维修完成', '待派工': '未派工',
+    '维修中-在修中': '在修', '维修中-等反馈': '在修', '维修中-待反馈': '在修',
+    '维修中-等客户反馈': '在修', '维修中-等配件': '在修', '维修中-待配件': '在修', '维修中-再次上门': '在修',
+    '终止': '已终止', '移交': '已终止'
+  };
+  // 保内/保外的终态口径不同，不能共用一张别名表。
+  var LEGACY_ALIAS_BY_TYPE = {
+    WN: { '关闭工单': '已结清', '待开始': '已接单', '已完工': '已竣工', '已报单': '已报单' },
+    NW: { '关闭工单': '已关单', '待开始': '报价确认', '已完工': '维修完成', '已报单': '已关单' }
+  };
 
   var STATUS_BUCKET = {
     WN: {
@@ -166,7 +176,8 @@
   function canonStatus(type, status) {
     var s = String(status === undefined || status === null ? '' : status).trim();
     if (!s) return '';
-    return LEGACY_ALIAS[s] || s;
+    var byType = LEGACY_ALIAS_BY_TYPE[type] || {};
+    return byType[s] || LEGACY_ALIAS[s] || s;
   }
 
   function inBucket(type, status, bucket) {

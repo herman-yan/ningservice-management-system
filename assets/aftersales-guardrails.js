@@ -265,29 +265,74 @@
     });
   }
 
-  // 历史数据（旧状态口径）归一到新状态机，保证不丢单
+  // 历史数据（派工内控表旧状态口径）归一到新状态机，保证不丢单。
+  // 导入表里的「维修中-等反馈/等配件/在修中」都属「在修」，等待原因单独放 repairSubStatus。
   var LEGACY_STATUS = {
     WN: {
       '关闭工单': '已结清',
       '已结算': '已报单',
+      '待派工': '未派工',
+      '待开始': '已接单',
       '未开工': '已接单',
+      '维修中': '在修',
+      '维修中-在修中': '在修',
+      '维修中-等反馈': '在修',
+      '维修中-待反馈': '在修',
+      '维修中-等客户反馈': '在修',
+      '维修中-等配件': '在修',
+      '维修中-待配件': '在修',
+      '维修中-再次上门': '在修',
+      '已完工': '已竣工',
+      '终止': '已终止',
+      '移交': '已终止',
       '待班组复检': '待质检终检',
       '待复检': '待质检终检',
       '驳回待复检': '驳回待重检'
     },
     NW: {
       '关闭工单': '已关单',
+      '待派工': '待客户确认',
+      '待开始': '报价确认',
+      '未开工': '报价确认',
+      '维修中': '在修',
+      '维修中-在修中': '在修',
+      '维修中-等反馈': '在修',
+      '维修中-待反馈': '在修',
+      '维修中-等客户反馈': '在修',
+      '维修中-等配件': '在修',
+      '维修中-待配件': '在修',
+      '维修中-再次上门': '在修',
+      '已完工': '维修完成',
+      '已报单': '已关单',
+      '终止': '已终止',
+      '移交': '已终止',
       '待班组复检': '待质检终检',
       '待复检': '待质检终检',
       '驳回待复检': '驳回待重检'
     }
   };
+
+  // 少量历史状态字段里混入了 U+FFFD 坏字（如「已□清」「□关单」）。
+  // 只按仍能识别的关键词还原，拿不准就原样返回，交给异常治理，不瞎猜。
+  function repairStatusText(v) {
+    var s = String(v == null ? '' : v).trim();
+    if (s.indexOf('\ufffd') < 0) return s;
+    if (/结|清/.test(s)) return '已结清';
+    if (/终|止/.test(s)) return '已终止';
+    if (/关|单/.test(s)) return '已关单';
+    if (/报/.test(s)) return '已报单';
+    if (/修/.test(s)) return '在修';
+    if (/完|工/.test(s)) return '已完工';
+    return s;
+  }
+
   function normalizeStatus(kind, status) {
     var flow = FLOWS[kind];
-    if (!status || !flow) return status || (flow ? flow.entry : status);
-    if (flow.states.indexOf(status) >= 0) return status;
-    var m = (LEGACY_STATUS[kind] || {})[status];
-    return m || status; // 认不出的状态原样保留，交给异常治理，不静默改写
+    var s = repairStatusText(status);
+    if (!s || !flow) return s || (flow ? flow.entry : s);
+    if (flow.states.indexOf(s) >= 0) return s;
+    var m = (LEGACY_STATUS[kind] || {})[s];
+    return m || s; // 认不出的状态原样保留，交给异常治理，不静默改写
   }
 
   function isKnownStatus(kind, status) {
@@ -340,6 +385,9 @@
     }
 
     order.status = t.to;
+    // 每次真实流转后清掉导入时的旧状态文案，避免状态列显示「已完工/待派工」、
+    // 操作列却按当前「在修」给按钮的错位（本次线上问题根因）。
+    if (order.statusRaw) delete order.statusRaw;
     stampQc(order, t, actor, payload);
     if (kind === 'OLDPART' && t.action === 'receive') order.receivedBy = actor && actor.name;
     appendAudit(order, { action: t.action, from: from, to: t.to, actor: actor, note: payload && payload.note, reason: payload && payload.reason, requestId: rid });
@@ -506,7 +554,7 @@
     roleLabel: roleLabel, canPage: canPage, isReadonly: isReadonly, visibleOrders: visibleOrders,
     validateQC: validateQC, allowedTransitions: allowedTransitions, actionable: actionable,
     applyTransition: applyTransition, isActive: isActive, normalizeStatus: normalizeStatus,
-    isKnownStatus: isKnownStatus,
+    repairStatusText: repairStatusText, isKnownStatus: isKnownStatus,
     appendAudit: appendAudit, newRequestId: newRequestId, assertDistinctActor: assertDistinctActor,
     nwMatchKey: nwMatchKey, wnMatchKey: wnMatchKey, mergeImport: mergeImport,
     getIdentity: getIdentity, setIdentity: setIdentity, flowOf: flowOf,

@@ -39,15 +39,18 @@ ok('终检无需班组复检即可通过', !A.actionable('WN', o, lead).some(t =
 ok('终检通过->已竣工', A.applyTransition(o, finalT, qi, {}).ok);
 ok('报单->已报单', A.applyTransition(o, A.allowedTransitions('WN', '已竣工')[0], rep, {}).ok);
 ok('旧状态已结算归一为已报单', A.normalizeStatus('WN', '已结算') === '已报单');
+ok('内控表状态「待派工/维修中-等反馈/已完工」全部归一', A.normalizeStatus('WN', '待派工') === '未派工' && A.normalizeStatus('NW', '维修中-等反馈') === '在修' && A.normalizeStatus('WN', '已完工') === '已竣工' && A.normalizeStatus('NW', '已完工') === '维修完成');
+ok('U+FFFD 坏字状态按关键词安全还原', A.normalizeStatus('WN', '已\ufffd清') === '已结清' && A.normalizeStatus('NW', '\ufffd关单') === '已关单');
 ok('补上的结清->已结清', A.applyTransition(o, A.allowedTransitions('WN', '已报单')[0], rep, {}).ok);
 ok('终态无终止入口', A.allowedTransitions('WN', '已结清').length === 0);
 ok('审计链完整 6 步（派单/开工/自检/终检/报单/结清）', o.audit.length === 6, 'got ' + o.audit.length);
 ok('审计含岗位与请求号', o.audit[0].roleLabel === '调度' && o.audit[0].requestId === 'r1');
 
 group('2. 幂等：相同请求号不重复入账');
-let o2 = { id: 'WN-2', _flowKind: 'WN', status: '未派工', audit: [] };
+let o2 = { id: 'WN-2', _flowKind: 'WN', status: '未派工', statusRaw: '待派工', audit: [] };
 const dT = A.allowedTransitions('WN', '未派工')[0];
 ok('首次提交成功', A.applyTransition(o2, dT, disp, { engineer: '刘珍', requestId: 'same' }).ok);
+ok('流转后清掉过期的导入原状态', o2.statusRaw === undefined && o2.status === '已接单');
 const dup = A.applyTransition(o2, dT, disp, { engineer: '刘珍', requestId: 'same' });
 ok('重复提交被拒且标记 duplicate', dup.ok === false && dup.duplicate === true);
 ok('重复提交未追加审计', o2.audit.length === 1);
