@@ -263,6 +263,18 @@ ok('不覆盖已改口令', A.verify('赵轩', 'newpass8888').ok === true && A.v
 ok('不重复造账号', A.list().length === 3);
 ok('不覆盖停用/降权', (() => { A.update('刘晓', { admin: false, active: false }); A.seedAdmins(); const a = A.get('刘晓'); return a.admin === false && a.active === false; })());
 ok('自定义名单可用', (() => { reset(); A.seedAdmins([{ name: '测试甲', pwd: 'abcd1234' }]); return A.verify('测试甲', 'abcd1234').ok === true && A.list().length === 1; })());
+reset();
+let seedEvents = 0;
+const offSeedWatch = A.onChange(() => { seedEvents++; });
+A.seedAdmins();
+ok('预置管理员不触发账号变更上传', seedEvents === 0);
+ok('预置账号带本机兜底标记且无新时间戳', A.list().every(a => a.localSeed === true && a.updatedAt === ''));
+A.setPassword('赵轩', 'formal1234');
+ok('管理员正式改口令后转为可同步账号', A.get('赵轩').localSeed === undefined && !!A.get('赵轩').updatedAt);
+ok('正式修改会触发一次账号变更', seedEvents === 1);
+A.update('刘晓', { scope: 'all' });
+ok('管理员正式改权限后去掉本机兜底标记', A.get('刘晓').localSeed === undefined && !!A.get('刘晓').updatedAt);
+offSeedWatch();
 
 console.log('\n----------------------------------------');
 console.log('PASS ' + pass + ' / FAIL ' + fail);

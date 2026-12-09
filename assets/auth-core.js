@@ -200,10 +200,10 @@
     });
   }
 
-  function save(db) {
+  function save(db, silent) {
     var d = db && Array.isArray(db.accounts) ? db : emptyDb();
     try { store().setItem(ACCOUNTS_KEY, JSON.stringify({ version: DB_VERSION, accounts: d.accounts })); } catch (e) {}
-    fireChange('accounts');
+    if (!silent) fireChange('accounts');
     return d;
   }
 
@@ -375,6 +375,7 @@
       if (hashPwd(oldPwd, a.pwd.salt) !== a.pwd.hash) return { ok: false, error: '原口令不正确' };
     }
     db.accounts[i].pwd = makeCredential(pwd);
+    delete db.accounts[i].localSeed;
     db.accounts[i].updatedAt = nowIso();
     save(db);
     return { ok: true };
@@ -387,6 +388,7 @@
     var guard = wouldDropLastAdmin(db, function (arr) { arr[i].pwd = null; });
     if (!guard.ok) return guard;
     db.accounts[i].pwd = null;
+    delete db.accounts[i].localSeed;
     db.accounts[i].updatedAt = nowIso();
     save(db);
     return { ok: true };
@@ -481,10 +483,14 @@
       if (!nm) return;
       var acc = normalizeAccount({ name: nm, role: 'ADMIN', admin: true, active: true, scope: 'all' });
       acc.pwd = makeCredential(String(d.pwd || '000000'));
+      // 仅为本机离线兜底：不触发上传，也不参与共享打包，避免新浏览器用 000000
+      // 覆盖云端已修改的同名管理员。用户真正改权限/口令时 normalizeAccount 会去掉此标记。
+      acc.localSeed = true;
+      acc.updatedAt = '';
       db.accounts.push(acc);
       created++;
     });
-    if (created) save(db);
+    if (created) save(db, true);
     return { ok: true, seeded: created > 0, created: created, count: created };
   }
 
