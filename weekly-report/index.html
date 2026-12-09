@@ -39,6 +39,11 @@ button{font:inherit;cursor:pointer}
 .tab{border:none;background:transparent;color:var(--text-2);font-size:13px;font-weight:600;padding:9px 22px;border-radius:8px;transition:.15s}
 .tab:hover{background:var(--bg-soft)}
 .tab.active{background:var(--brand);color:#fff}
+.subtabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--border);margin-bottom:18px;padding-bottom:0}
+.subtab{border:none;background:transparent;color:var(--text-2);font-size:13px;font-weight:600;padding:10px 16px;border-radius:8px 8px 0 0;border-bottom:2px solid transparent;transition:.15s}
+.subtab:hover{background:var(--bg-soft)}
+.subtab.active{color:var(--brand);border-bottom-color:var(--c-blue);background:#F0F7FF}
+.subtab span{font-size:11px;color:var(--text-3);font-weight:400;margin-left:5px}
 .section{display:none}
 .section.active{display:block}
 .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:14px;margin-bottom:18px}
@@ -159,7 +164,7 @@ textarea{width:100%;min-height:88px;resize:vertical;line-height:1.7}
 
 <main class="page">
   <div class="page-head">
-    <div><div class="page-title">返修业务周报</div><div class="page-sub">服务站运营核心指标 + 返修月度维度 · 周日至周六口径</div></div>
+    <div><div class="page-title">返修业务周报</div><div class="page-sub">服务站运营核心指标 + 返修月度维度 · 周一至周日口径 · 两张原表分开填写</div></div>
     <div class="week-nav">
       <button type="button" data-action="prev-week" title="上一周">‹</button>
       <div class="week-label" id="weekLabel">—<small id="weekRange">—</small></div>
@@ -218,16 +223,17 @@ textarea{width:100%;min-height:88px;resize:vertical;line-height:1.7}
         <div id="planView"></div>
       </div>
     </div>
-    <div class="note">数据保存在当前浏览器本机，不会自动同步到其他电脑或手机。多人填写时请用「导出全部数据」汇总，再在另一台设备「导入数据」合并。填写前请确认周期为本周日到下周六。</div>
+    <div class="note">统计口径为<strong>周一至周日</strong>。数据保存在当前浏览器本机，不会自动同步到其他电脑或手机。两位填报人请各自填写对应表格并分别保存；汇总时用「导出全部数据」生成文件，再在汇总设备「导入数据」合并。</div>
   </section>
 
   <!-- ===================== 填写 ===================== -->
   <section class="section" id="sec-edit">
     <div class="card">
-      <div class="card-h"><div class="card-t">填写 <span id="editWeekLabel" class="card-hint"></span></div><div class="btn-row">
-        <button type="button" class="btn btn-outline btn-sm" data-action="copy-prev">从上一周带入上周数值</button>
-        <button type="button" class="btn btn-primary btn-sm" data-action="save">保存本周数据</button>
-      </div></div>
+      <div class="card-h"><div class="card-t">填写 <span id="editWeekLabel" class="card-hint"></span></div><span class="card-hint">两张原表由不同人填写，各自保存，互不影响</span></div>
+      <div class="subtabs">
+        <button class="subtab active" data-subtab="service" type="button">① 服务站运营周报<span>表② · 运营填报人</span></button>
+        <button class="subtab" data-subtab="monthly" type="button">② 返修业务月度统计<span>表① · 月度填报人</span></button>
+      </div>
       <div id="editForm"></div>
     </div>
   </section>
@@ -253,13 +259,13 @@ var KEY='nj_weekly_report_v1', DRAFT='nj_weekly_draft_v1';
 var RAW=['headcount','engineers','orders','completed','warrantyRevenue','outWarrantyRevenue','valueAdded','unsettled','monthReceived','complaints','inRepair','gss'];
 var PREV_KEYS=RAW.slice();
 var SIMPLE=['site','reporter','star','headcount','engineers','orders','completed','warrantyRevenue','outWarrantyRevenue','valueAdded','unsettled','monthReceived','complaints','inRepair','gss','intakeCount','repairCount','issues','otherNotes'];
-var DB=loadDB(), curStart=fmtD(sunStart(new Date())), toastTimer=null;
+var DB=loadDB(), curStart=fmtD(monStart(new Date())), toastTimer=null, subTab='service';
 
 /* ---------- 基础工具 ---------- */
 function pad(n){return n<10?'0'+n:''+n}
 function fmtD(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
 function parseD(s){if(!s||typeof s!=='string')return null;var p=s.split('-');if(p.length!==3)return null;var d=new Date(+p[0],+p[1]-1,+p[2]);return isNaN(d.getTime())?null:d}
-function sunStart(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-x.getDay());return x}
+function monStart(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
 function shiftDays(d,n){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x}
 function weekEnd(s){var d=parseD(s)||new Date();return fmtD(shiftDays(d,6))}
 function cnDate(s){var d=parseD(s);return d?(d.getMonth()+1)+'月'+d.getDate()+'日':'—'}
@@ -271,11 +277,35 @@ function moneyShort(v){if(v===null||v===undefined)return '—';var a=Math.abs(v)
 function n2(v){if(v===null||v===undefined)return '—';return Number(v).toLocaleString('zh-CN',{maximumFractionDigits:2})}
 function pct(v){if(v===null||v===undefined)return '—';return (v*100).toFixed(2)+'%'}
 function toast(msg){var el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(function(){el.classList.remove('show')},2600)}
-function loadDB(){try{var s=localStorage.getItem(KEY);if(s){var o=JSON.parse(s);if(o&&o.weeks&&typeof o.weeks==='object')return o}}catch(e){}return {version:1,weeks:{}}}
+function loadDB(){
+  try{
+    var s=localStorage.getItem(KEY);
+    if(s){
+      var o=JSON.parse(s);
+      if(o&&o.weeks&&typeof o.weeks==='object'){
+        if(o.version!==2){
+          var nw={};
+          Object.keys(o.weeks).forEach(function(k){
+            var r=o.weeks[k],d=parseD(k);
+            if(d&&d.getDay()===0){
+              var ns=fmtD(shiftDays(d,1));
+              r.start=ns;r.end=r.end?fmtD(shiftDays(parseD(r.end)||d,1)):fmtD(shiftDays(d,7));
+              nw[ns]=r;
+            }else nw[k]=r;
+          });
+          o.weeks=nw;o.version=2;
+          try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e2){}
+        }
+        return o;
+      }
+    }
+  }catch(e){}
+  return {version:2,weeks:{}};
+}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){toast('保存失败：浏览器存储空间不足')}}
 function getRec(k){return DB.weeks[k]||null}
 function blankRec(start){
-  var d=parseD(start)||new Date(), s=sunStart(d), e=shiftDays(s,6), sk=fmtD(s);
+  var d=parseD(start)||new Date(), s=monStart(d), e=shiftDays(s,6), sk=fmtD(s);
   var prev=getRec(fmtD(shiftDays(s,-7)))||{}, pv={};
   PREV_KEYS.forEach(function(k){pv[k]=prev[k]!==undefined?prev[k]:''});
   return {start:sk,end:fmtD(e),site:'北京直营站',reporter:'',star:'三星',
@@ -326,7 +356,7 @@ var KPI=[
 ];
 function renderHead(){
   var s=curStart,e=weekEnd(curStart);
-  document.getElementById('weekLabel').innerHTML=cnDate(s)+' - '+cnDate(e)+'<small>'+s+' ~ '+e+'</small>';
+  document.getElementById('weekLabel').innerHTML=cnDate(s)+' - '+cnDate(e)+'<small id="weekRange">'+s+' ~ '+e+'</small>';
   var ed=document.getElementById('editWeekLabel');if(ed)ed.textContent=cnDate(s)+' - '+cnDate(e);
 }
 function renderDash(){
@@ -440,7 +470,7 @@ function renderKpiTable(c,p){
 }
 function renderCatTable(rec){
   var mo=(rec&&rec.monthly)||{}, cats=mo.categories||[];
-  var tag=document.getElementById('monthTag');if(tag)tag.textContent=mo.month?mo.month+' 月度数据':'月度维度（未填写）';
+  var tag=document.getElementById('monthTag');if(tag)tag.textContent=mo.month?(mo.month+' 月度数据'+(mo.reporter?' · 填报人 '+mo.reporter:'')):'月度维度（未填写）';
   if(!cats.length){document.getElementById('catTable').innerHTML='<div class="empty">暂无月度分类数据</div>';return}
   var h='<table><thead><tr><th>业务类别</th><th class="num">老客户</th><th class="num">新客户</th><th class="num">接单合计</th><th class="num">完工合计</th><th class="num">产值</th><th class="num">回款</th></tr></thead><tbody>';
   var T=[0,0,0,0,0,0];
@@ -469,9 +499,13 @@ function renderPlans(rec){
 function fld(id,label,type,unit,ro){
   return '<div class="field"><label for="'+id+'">'+label+(unit?' <span class="unit">('+unit+')</span>':'')+'</label><input id="'+id+'" type="'+(type||'text')+'" '+(type==='number'?'step="any" min="0" ':'')+(ro?'readonly':'')+'></div>';
 }
-function buildForm(){
-  var h='<div class="form-sec"><h3>① 基础信息</h3><div class="form-grid">'+
-    fld('f_site','站点名称')+fld('f_start','周期开始','date')+fld('f_end','周期结束','date')+fld('f_reporter','填报人')+
+function buildServiceForm(){
+  var h='<div class="btn-row" style="margin-bottom:16px">'+
+    '<button type="button" class="btn btn-primary btn-sm" data-action="save-service">保存运营周报</button>'+
+    '<button type="button" class="btn btn-outline btn-sm" data-action="copy-prev">从上一周带入上周数值</button>'+
+    '<span class="card-hint">只更新本表字段，月度统计不受影响</span></div>';
+  h+='<div class="form-sec"><h3>① 基础信息</h3><div class="form-grid">'+
+    fld('f_site','站点名称')+fld('f_start','周期开始（周一）','date')+fld('f_end','周期结束（周日）','date')+fld('f_reporter','运营填报人')+
     '<div class="field"><label for="f_star">站点星级</label><select id="f_star">'+['一星','二星','三星','四星','五星'].map(function(x){return '<option>'+x+'</option>'}).join('')+'</select></div>'+
     '</div></div>';
   h+='<div class="form-sec"><h3>② 本周核心运营数据 <span>仅白色输入框需要填写，浅色为自动计算</span></h3><div class="form-grid">'+
@@ -486,58 +520,82 @@ function buildForm(){
   h+='<div class="form-sec"><h3>③ 上周数值 <span>用于环比；新建周报时自动从上一周带入</span></h3><div class="form-grid">'+
     PREV_KEYS.map(function(k){var lb={'headcount':'站内总人数','engineers':'工程师人数','orders':'总接单数','completed':'完成工单数','warrantyRevenue':'保内营收','outWarrantyRevenue':'保外营收','valueAdded':'增值产值','unsettled':'已竣工未结算','monthReceived':'当月回款','complaints':'投诉数量','inRepair':'当前在修单','gss':'GSS 评分'}[k];
       return fld('p_'+k,'上周 · '+lb,'number')}).join('')+'</div></div>';
-  h+='<div class="form-sec"><h3>④ 返修业务月度统计 <span>业务类别与技师产值</span></h3><div class="form-grid">'+
-    fld('f_month','报告月份（YYYY-MM）')+fld('f_monthReporter','月度填报人')+'</div>'+
-    '<div style="font-size:12px;font-weight:700;margin:14px 0 7px">按业务类别</div><div id="catRows"></div><button type="button" class="btn btn-outline btn-sm" data-action="add-cat">+ 添加业务类别</button>'+
-    '<div style="font-size:12px;font-weight:700;margin:16px 0 7px">各小组 / 技师产值</div><div id="staffRows"></div><button type="button" class="btn btn-outline btn-sm" data-action="add-staff">+ 添加技师</button></div>';
-  h+='<div class="form-sec"><h3>⑤ 问题、计划与备注</h3>'+
+  h+='<div class="form-sec"><h3>④ 问题、计划与备注</h3>'+
     '<div class="field"><label>本周工作遇到的问题及改进建议</label><textarea id="f_issues"></textarea></div>'+
     '<div style="font-size:12px;font-weight:700;margin:14px 0 7px">需要总部支持的事项</div><div id="supportRows"></div><button type="button" class="btn btn-outline btn-sm" data-action="add-support">+ 添加事项</button>'+
     '<div style="font-size:12px;font-weight:700;margin:16px 0 7px">下周核心工作计划</div><div id="planRows"></div><button type="button" class="btn btn-outline btn-sm" data-action="add-plan">+ 添加计划</button>'+
     '<div class="field" style="margin-top:16px"><label>其他备注（安全 / 合规 / 运营特殊事项）</label><textarea id="f_otherNotes"></textarea></div></div>';
-  document.getElementById('editForm').innerHTML=h;
+  h+='<div class="btn-row" style="margin-top:18px"><button type="button" class="btn btn-primary" data-action="save-service">保存运营周报</button></div>';
+  return h;
+}
+function buildMonthlyForm(){
+  var s=curStart,e=weekEnd(curStart);
+  var h='<div class="btn-row" style="margin-bottom:16px">'+
+    '<button type="button" class="btn btn-primary btn-sm" data-action="save-monthly">保存月度统计</button>'+
+    '<span class="card-hint">只更新本表字段，运营周报不受影响</span></div>';
+  h+='<div class="note" style="margin:0 0 16px">此表对应《宁家北京返修业务月度统计表》，由月度填报人单独填写。归属周期为 '+cnDate(s)+' - '+cnDate(e)+'；如需调整周期，请到「服务站运营周报」标签页修改并保存。</div>';
+  h+='<div class="form-sec"><h3>报告信息</h3><div class="form-grid">'+
+    fld('f_month','报告月份（YYYY-MM）')+fld('f_monthReporter','月度填报人')+'</div></div>';
+  h+='<div class="form-sec"><h3>按业务类别 <span>接单 / 完工 / 产值 / 报单 / 回款</span></h3><div id="catRows"></div><button type="button" class="btn btn-outline btn-sm" data-action="add-cat">+ 添加业务类别</button></div>';
+  h+='<div class="form-sec"><h3>各小组 / 技师产值</h3><div id="staffRows"></div><button type="button" class="btn btn-outline btn-sm" data-action="add-staff">+ 添加技师</button>'+
+    '<div class="mini-note">小组表「完工单量」与主表「完工合计」口径不同，本页分别展示，不混用。</div></div>';
+  h+='<div class="btn-row" style="margin-top:18px"><button type="button" class="btn btn-primary" data-action="save-monthly">保存月度统计</button></div>';
+  return h;
+}
+function renderSubForm(){
+  document.querySelectorAll('.subtab').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-subtab')===subTab)});
+  document.getElementById('editForm').innerHTML=subTab==='service'?buildServiceForm():buildMonthlyForm();
 }
 function inp(id,v){var el=document.getElementById(id);if(el)el.value=(v===null||v===undefined)?'':v}
+function setHtml(id,html){var el=document.getElementById(id);if(el)el.innerHTML=html}
 function renderDyn(rec){
   var mo=rec.monthly||{};
-  document.getElementById('catRows').innerHTML=(mo.categories||[]).map(function(x,i){
+  setHtml('catRows',(mo.categories||[]).map(function(x,i){
     return '<div class="dyn-row cat-row">'+
       mini('cat_'+i+'_name','业务类别',x.name,'text')+mini('cat_'+i+'_old','老客户单量',x.old)+mini('cat_'+i+'_fresh','新客户单量',x.fresh)+
       mini('cat_'+i+'_prevDone','之前接单完工',x.prevDone)+mini('cat_'+i+'_curDone','本月接单完工',x.curDone)+
-      mini('cat_'+i+'_output','总产值（元）',x.output)+mini('cat_'+i+'_reported','报单量',x.received===undefined?'':x.reported)+
+      mini('cat_'+i+'_output','总产值（元）',x.output)+mini('cat_'+i+'_reported','报单量',x.reported)+
       mini('cat_'+i+'_received','回款额（元）',x.received)+
-      '<button type="button" class="icon-btn" data-action="del-cat" data-i="'+i+'" title="删除">×</button></div>'}).join('');
-  document.getElementById('staffRows').innerHTML=(mo.staff||[]).map(function(x,i){
+      '<button type="button" class="icon-btn" data-action="del-cat" data-i="'+i+'" title="删除">×</button></div>'}).join(''));
+  setHtml('staffRows',(mo.staff||[]).map(function(x,i){
     return '<div class="dyn-row staff-row">'+mini('staff_'+i+'_name','姓名 / 小组',x.name,'text')+mini('staff_'+i+'_done','完工单量',x.done)+mini('staff_'+i+'_output','完工产值（元）',x.output)+
-      '<button type="button" class="icon-btn" data-action="del-staff" data-i="'+i+'" title="删除">×</button></div>'}).join('');
-  document.getElementById('supportRows').innerHTML=(rec.support||[]).map(function(x,i){
+      '<button type="button" class="icon-btn" data-action="del-staff" data-i="'+i+'" title="删除">×</button></div>'}).join(''));
+  setHtml('supportRows',(rec.support||[]).map(function(x,i){
     return '<div class="dyn-row list-row">'+mini('sup_'+i+'_desc','事项描述',x.desc,'text')+mini('sup_'+i+'_priority','优先级',x.priority,'text')+mini('sup_'+i+'_due','期望解决时间',x.due,'date')+mini('sup_'+i+'_owner','对接人',x.owner,'text')+mini('sup_'+i+'_note','备注',x.note,'text')+
-      '<button type="button" class="icon-btn" data-action="del-support" data-i="'+i+'" title="删除">×</button></div>'}).join('');
-  document.getElementById('planRows').innerHTML=(rec.plans||[]).map(function(x,i){
+      '<button type="button" class="icon-btn" data-action="del-support" data-i="'+i+'" title="删除">×</button></div>'}).join(''));
+  setHtml('planRows',(rec.plans||[]).map(function(x,i){
     return '<div class="dyn-row list-row">'+mini('plan_'+i+'_task','工作内容',x.task,'text')+mini('plan_'+i+'_owner','责任人',x.owner,'text')+mini('plan_'+i+'_due','计划完成时间',x.due,'date')+mini('plan_'+i+'_standard','完成标准',x.standard,'text')+mini('plan_'+i+'_note','备注',x.note,'text')+
-      '<button type="button" class="icon-btn" data-action="del-plan" data-i="'+i+'" title="删除">×</button></div>'}).join('');
+      '<button type="button" class="icon-btn" data-action="del-plan" data-i="'+i+'" title="删除">×</button></div>'}).join(''));
 }
 function mini(id,label,v,type){var s=(v===null||v===undefined)?'':String(v);return '<div class="mini-field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+(type||'number')+'" '+(type==='number'?'step="any" min="0" ':'')+'value="'+esc(s)+'"></div>'}
 function fillForm(rec){
   SIMPLE.forEach(function(k){inp('f_'+k,rec[k])});inp('f_start',rec.start);inp('f_end',rec.end);
+  inp('f_month',rec.monthly&&rec.monthly.month);inp('f_monthReporter',rec.monthly&&rec.monthly.reporter);
   inp('f_star',rec.star||'三星');var sel=document.getElementById('f_star');if(sel)sel.value=rec.star||'三星';
   PREV_KEYS.forEach(function(k){inp('p_'+k,rec.prev&&rec.prev[k])});
   renderDyn(rec);updateDerived();
 }
-function collectForm(){
-  var r=blankRec(document.getElementById('f_start').value||curStart);
-  SIMPLE.forEach(function(k){var el=document.getElementById('f_'+k);r[k]=el?el.value:''});
-  r.start=document.getElementById('f_start').value||curStart;r.end=document.getElementById('f_end').value||weekEnd(r.start);
-  var st=document.getElementById('f_star');r.star=st?st.value:'三星';
+function baseRec(){var old=getRec(curStart);return old?JSON.parse(JSON.stringify(old)):blankRec(curStart)}
+function collectServiceForm(){
+  var r=baseRec();
+  SIMPLE.forEach(function(k){var el=document.getElementById('f_'+k);if(el)r[k]=el.value});
+  var fs=document.getElementById('f_start'),fe=document.getElementById('f_end');
+  r.start=fs&&fs.value?fs.value:(r.start||curStart);r.end=fe&&fe.value?fe.value:weekEnd(r.start);
+  var st=document.getElementById('f_star');r.star=st?st.value:(r.star||'三星');
   r.prev={};PREV_KEYS.forEach(function(k){var el=document.getElementById('p_'+k);r.prev[k]=el?el.value:''});
-  var cats=[],i=0;while(document.getElementById('cat_'+i+'_name')){
+  var sup=[],i3=0;while(document.getElementById('sup_'+i3+'_desc')){sup.push({desc:val('sup_'+i3+'_desc'),priority:val('sup_'+i3+'_priority'),due:val('sup_'+i3+'_due'),owner:val('sup_'+i3+'_owner'),note:val('sup_'+i3+'_note')});i3++}
+  var pl=[],i4=0;while(document.getElementById('plan_'+i4+'_task')){pl.push({task:val('plan_'+i4+'_task'),owner:val('plan_'+i4+'_owner'),due:val('plan_'+i4+'_due'),standard:val('plan_'+i4+'_standard'),note:val('plan_'+i4+'_note')});i4++}
+  r.support=sup;r.plans=pl;r.serviceUpdatedAt=new Date().toISOString();r.updatedAt=r.serviceUpdatedAt;return r;
+}
+function collectMonthlyForm(){
+  var r=baseRec(),cats=[],i=0;
+  while(document.getElementById('cat_'+i+'_name')){
     cats.push({name:val('cat_'+i+'_name'),old:val('cat_'+i+'_old'),fresh:val('cat_'+i+'_fresh'),prevDone:val('cat_'+i+'_prevDone'),curDone:val('cat_'+i+'_curDone'),output:val('cat_'+i+'_output'),reported:val('cat_'+i+'_reported'),received:val('cat_'+i+'_received')});i++}
   var staff=[],i2=0;while(document.getElementById('staff_'+i2+'_name')){staff.push({name:val('staff_'+i2+'_name'),done:val('staff_'+i2+'_done'),output:val('staff_'+i2+'_output')});i2++}
   r.monthly={month:val('f_month'),reporter:val('f_monthReporter'),categories:cats,staff:staff};
-  var sup=[],i3=0;while(document.getElementById('sup_'+i3+'_desc')){sup.push({desc:val('sup_'+i3+'_desc'),priority:val('sup_'+i3+'_priority'),due:val('sup_'+i3+'_due'),owner:val('sup_'+i3+'_owner'),note:val('sup_'+i3+'_note')});i3++}
-  var pl=[],i4=0;while(document.getElementById('plan_'+i4+'_task')){pl.push({task:val('plan_'+i4+'_task'),owner:val('plan_'+i4+'_owner'),due:val('plan_'+i4+'_due'),standard:val('plan_'+i4+'_standard'),note:val('plan_'+i4+'_note')});i4++}
-  r.support=sup;r.plans=pl;r.updatedAt=new Date().toISOString();return r;
+  r.monthlyUpdatedAt=new Date().toISOString();r.updatedAt=r.monthlyUpdatedAt;return r;
 }
+function collectActive(){return subTab==='service'?collectServiceForm():collectMonthlyForm()}
 function val(id){var el=document.getElementById(id);return el?el.value:''}
 function updateDerived(){
   var s={};SIMPLE.forEach(function(k){s[k]=val('f_'+k)});
@@ -547,10 +605,10 @@ function updateDerived(){
 }
 function loadEditor(){
   var rec=getRec(curStart)||blankRec(curStart);
-  fillForm(rec);renderHead();
+  renderSubForm();fillForm(rec);renderHead();
   try{var d=JSON.parse(localStorage.getItem(DRAFT)||'null');if(d&&d.start===curStart){fillForm(d);toast('已恢复未保存的草稿')}}catch(e){}
 }
-function saveDraft(){try{localStorage.setItem(DRAFT,JSON.stringify(collectForm()))}catch(e){}}
+function saveDraft(){try{localStorage.setItem(DRAFT,JSON.stringify(collectActive()))}catch(e){}}
 var draftTimer=null;
 function onFormInput(){updateDerived();clearTimeout(draftTimer);draftTimer=setTimeout(saveDraft,700)}
 
@@ -558,9 +616,9 @@ function onFormInput(){updateDerived();clearTimeout(draftTimer);draftTimer=setTi
 function renderHistory(){
   var keys=Object.keys(DB.weeks).sort().reverse();
   if(!keys.length){document.getElementById('historyTable').innerHTML='<div class="empty">还没有保存过周报</div>';return}
-  var h='<table><thead><tr><th>周期</th><th>填报人</th><th>接单数</th><th>完成数</th><th>总产值</th><th>更新时间</th><th>操作</th></tr></thead><tbody>';
+  var h='<table><thead><tr><th>周期（周一 - 周日）</th><th>运营填报人</th><th>月度填报人</th><th>接单数</th><th>完成数</th><th>总产值</th><th>更新时间</th><th>操作</th></tr></thead><tbody>';
   keys.forEach(function(k){var r=DB.weeks[k],m=calc(r).cur;
-    h+='<tr><td>'+cnDate(r.start)+' - '+cnDate(r.end||weekEnd(r.start))+'</td><td>'+esc(r.reporter||'—')+'</td><td class="num">'+n2(m.orders)+'</td><td class="num">'+n2(m.completed)+'</td><td class="num">'+moneyShort(m.totalOutput)+'</td><td>'+esc((r.updatedAt||'').slice(0,16).replace('T',' '))+'</td>'+
+    h+='<tr><td>'+cnDate(r.start)+' - '+cnDate(r.end||weekEnd(r.start))+'</td><td>'+esc(r.reporter||'—')+'</td><td>'+esc(r.monthly&&r.monthly.reporter||'—')+'</td><td class="num">'+n2(m.orders)+'</td><td class="num">'+n2(m.completed)+'</td><td class="num">'+moneyShort(m.totalOutput)+'</td><td>'+esc((r.updatedAt||'').slice(0,16).replace('T',' '))+'</td>'+
       '<td><button class="btn btn-outline btn-sm" data-action="open-week" data-k="'+k+'" style="margin-right:5px">查看</button><button class="btn btn-outline btn-sm" data-action="export-week" data-k="'+k+'" style="margin-right:5px">导出</button><button class="btn btn-danger btn-sm" data-action="del-week" data-k="'+k+'">删除</button></td></tr>'});
   document.getElementById('historyTable').innerHTML=h+'</tbody></table>';
 }
@@ -574,36 +632,42 @@ function showTab(name){
 
 /* ---------- 事件 ---------- */
 document.addEventListener('click',function(e){
+  var subEl=e.target.closest('[data-subtab]');
+  if(subEl){subTab=subEl.getAttribute('data-subtab');loadEditor();return}
   var tabEl=e.target.closest('[data-tab]');
   if(tabEl){showTab(tabEl.getAttribute('data-tab'));return}
   var t=e.target.closest('[data-action]');if(!t)return;
   var a=t.getAttribute('data-action'),k=t.getAttribute('data-k'),i=parseInt(t.getAttribute('data-i'),10);
   if(a==='prev-week'||a==='next-week'||a==='this-week'){
-    if(a==='this-week')curStart=fmtD(sunStart(new Date()));
+    if(a==='this-week')curStart=fmtD(monStart(new Date()));
     else curStart=fmtD(shiftDays(parseD(curStart)||new Date(),a==='prev-week'?-7:7));
     if(document.getElementById('sec-edit').classList.contains('active'))loadEditor();else renderDash();return}
-  if(a==='save'){
-    var r=collectForm();
-    if(!parseD(r.start)){toast('请选择正确的周期开始日期');return}
-    if(parseD(r.end)&&parseD(r.end)<parseD(r.start)){toast('周期结束日期不能早于开始日期');return}
-    var bad=false;
-    ['engineers','orders','completed','headcount'].forEach(function(f){if(r[f]!==''&&Number(r[f])<0)bad=true});
-    if(bad){toast('人数、接单数、完成数不能为负数');return}
+  if(a==='save-service'||a==='save-monthly'){
+    var r=a==='save-service'?collectServiceForm():collectMonthlyForm();
+    if(a==='save-service'){
+      if(!parseD(r.start)||parseD(r.start).getDay()!==1){toast('周期开始日期必须是周一');return}
+      if(!parseD(r.end)||parseD(r.end).getDay()!==0){toast('周期结束日期必须是周日');return}
+      if(parseD(r.end)<parseD(r.start)){toast('周期结束日期不能早于开始日期');return}
+      var bad=false;
+      ['engineers','orders','completed','headcount'].forEach(function(f){if(r[f]!==''&&Number(r[f])<0)bad=true});
+      if(bad){toast('人数、接单数、完成数不能为负数');return}
+    }
     DB.weeks[r.start]=r;persist();try{localStorage.removeItem(DRAFT)}catch(e){}
-    curStart=r.start;toast('已保存 '+cnDate(r.start)+' - '+cnDate(r.end)+' 的周报');showTab('dash');return}
+    curStart=r.start;
+    toast(a==='save-service'?'运营周报已保存 '+cnDate(r.start)+' - '+cnDate(r.end):'月度统计已保存，归属周期 '+cnDate(r.start)+' - '+cnDate(r.end));return}
   if(a==='copy-prev'){
     var prev=getRec(fmtD(shiftDays(parseD(curStart)||new Date(),-7)));
     if(!prev){toast('上一周暂无保存的数据');return}
     PREV_KEYS.forEach(function(key){inp('p_'+key,prev[key]!==undefined?prev[key]:'')});updateDerived();toast('已带入上一周数值，请核对后保存');return}
   if(a==='add-cat'||a==='add-staff'||a==='add-support'||a==='add-plan'){
-    var r=collectForm();
-    if(a==='add-cat')r.monthly.categories.push({name:'',old:'',fresh:'',prevDone:'',curDone:'',output:'',reported:'',received:''});
-    if(a==='add-staff')r.monthly.staff.push({name:'',done:'',output:''});
-    if(a==='add-support')r.support.push({desc:'',priority:'普通',due:'',owner:'',note:''});
-    if(a==='add-plan')r.plans.push({task:'',owner:'',due:'',standard:'',note:''});
-    renderDyn(r);saveDraft();return}
+    var r3=collectActive();
+    if(a==='add-cat')r3.monthly.categories.push({name:'',old:'',fresh:'',prevDone:'',curDone:'',output:'',reported:'',received:''});
+    if(a==='add-staff')r3.monthly.staff.push({name:'',done:'',output:''});
+    if(a==='add-support')r3.support.push({desc:'',priority:'普通',due:'',owner:'',note:''});
+    if(a==='add-plan')r3.plans.push({task:'',owner:'',due:'',standard:'',note:''});
+    renderDyn(r3);saveDraft();return}
   if(a==='del-cat'||a==='del-staff'||a==='del-support'||a==='del-plan'){
-    var r2=collectForm();
+    var r2=collectActive();
     if(a==='del-cat')r2.monthly.categories.splice(i,1);if(a==='del-staff')r2.monthly.staff.splice(i,1);
     if(a==='del-support')r2.support.splice(i,1);if(a==='del-plan')r2.plans.splice(i,1);
     renderDyn(r2);saveDraft();return}
@@ -632,7 +696,7 @@ document.getElementById('importFile').addEventListener('change',function(e){
   };
   reader.readAsText(f,'utf-8');
 });
-buildForm();showTab('dash');
+renderSubForm();showTab('dash');
 })();
 </script>
 </body>
