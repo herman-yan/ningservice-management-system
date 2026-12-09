@@ -62,8 +62,8 @@ ok('进入登录模式', P.GATE.mode() === 'login');
 ok('页面处于锁定态', P.isLocked() === true);
 ok('body 带锁定类', P.doc.body.classList.contains('nj-locked') === true);
 ok('登录门已渲染', (P.get('njGate').innerHTML || '').indexOf('工单系统') >= 0);
-ok('未登录时未渲染业务页面', (P.get('mainContent').innerHTML || '').length === 0,
-  'mainContent 长度=' + (P.get('mainContent').innerHTML || '').length);
+ok('未登录时未渲染业务页面', (P.get('pageContent').innerHTML || '').length === 0,
+  'pageContent 长度=' + (P.get('pageContent').innerHTML || '').length);
 ok('未登录时身份栏为空', (P.get('identityBar').innerHTML || '').length === 0);
 ok('可登录名单来自账号库', (P.get('njGate').innerHTML || '').indexOf('罗永豪') >= 0);
 ok('未设口令者不在登录名单', P.GATE.__probe.loginPool().indexOf('马迪') < 0);
@@ -75,7 +75,7 @@ P.setInput('njgLoginPwd', 'wrongpass');
 P.GATE.submitLogin();
 ok('错误口令后仍锁定', P.isLocked() === true);
 ok('错误口令有提示', (P.get('njGate').innerHTML || '').indexOf('口令不正确') >= 0);
-ok('错误口令后仍未渲染业务页面', (P.get('mainContent').innerHTML || '').length === 0);
+ok('错误口令后仍未渲染业务页面', (P.get('pageContent').innerHTML || '').length === 0);
 
 // ============================================================
 group('3. 工单系统：管理员登录后放行');
@@ -83,7 +83,7 @@ P.setInput('njgLoginPwd', 'admin2026');
 P.GATE.submitLogin();
 ok('登录后解锁', P.isLocked() === false);
 ok('登录后身份为刘珍', P.GATE.current().name === '刘珍');
-ok('登录后渲染了业务页面', (P.get('mainContent').innerHTML || '').length > 0);
+ok('登录后渲染了业务页面', (P.get('pageContent').innerHTML || '').length > 0);
 ok('登录后身份栏出现', (P.get('identityBar').innerHTML || '').indexOf('刘珍') >= 0);
 ok('身份栏为账号菜单（锁定态）', (P.get('identityBar').innerHTML || '').indexOf('>账号<') >= 0);
 ok('管理员可见全部工单', P.T.afWarranty().length === 2 && P.T.afNonWarranty().length === 1);
@@ -192,7 +192,7 @@ ok('空库预置后进入登录门（非首次启用）', F.GATE.mode() === 'log
 ok('登录名单含赵轩', (F.get('njGate').innerHTML || '').indexOf('赵轩') >= 0);
 ok('登录名单含刘晓', (F.get('njGate').innerHTML || '').indexOf('刘晓') >= 0);
 ok('赵轩口令 000000 可登录', (() => { F.loginAs('赵轩', '000000'); return F.GATE.current() && F.GATE.current().name === '赵轩' && F.GATE.isAdmin(); })());
-ok('登录后业务页面放行', (F.get('mainContent').innerHTML || '').length > 0);
+ok('登录后业务页面放行', (F.get('pageContent').innerHTML || '').length > 0);
 ok('管理员可打开权限管理面板', (() => { F.GATE.openPanel(); return (F.get('njPanel').innerHTML || '').indexOf('权限管理') >= 0 && (F.get('njPanel').innerHTML || '').indexOf('赵轩') >= 0; })());
 F.GATE.logout();
 ok('刘晓口令 000000 可登录', (() => { F.loginAs('刘晓', '000000'); return F.GATE.current() && F.GATE.current().name === '刘晓' && F.GATE.isAdmin(); })());

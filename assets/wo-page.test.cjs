@@ -62,8 +62,8 @@ const find = (T, kind, id) => (kind === 'WN' ? T.APP.warrantyOrders : T.APP.nonW
     IDP.close();
   }
   T.currentPage = 'warranty'; T.renderPage();
-  ok('保内列表带岗位范围提示', els.get('mainContent').innerHTML.indexOf('跨保内、保外与待判定工单') >= 0);
-  ok('列表副标题公示流转模板版本', els.get('mainContent').innerHTML.indexOf(A.WN_FLOW.version) >= 0);
+  ok('保内列表带岗位范围提示', els.get('pageContent').innerHTML.indexOf('跨保内、保外与待判定工单') >= 0);
+  ok('列表副标题公示流转模板版本', els.get('pageContent').innerHTML.indexOf(A.WN_FLOW.version) >= 0);
   T.ME = { name: '刘珍', role: 'TECHNICIAN' };
   ok('技师只看指派给自己的工单', T.afWarranty().map(o => o.id).join() === 'WN-000003' && T.afWarranty().every(o => o.engineer === '刘珍'));
   T.ME = { name: '闫', role: 'AUDITOR' };
