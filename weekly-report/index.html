@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>宁家服务北京直营站 · 返修业务周报</title>
+<title>宁家服务北京直营站 · 直营站周报</title>
 <style>
 :root{
   --brand:#0E2A47;--brand-2:#15395B;--brand-line:#1E4A7A;
@@ -163,7 +163,7 @@ textarea{width:100%;min-height:88px;resize:vertical;line-height:1.7}
 
 <main class="page">
   <div class="page-head">
-    <div><div class="page-title">返修业务周报</div><div class="page-sub">服务站运营核心指标 + 返修周度维度 · 周一至周日口径 · 两张原表分开填写</div></div>
+    <div><div class="page-title">直营站周报</div></div>
     <div class="week-nav">
       <button type="button" data-action="prev-week" title="上一周">‹</button>
       <div class="week-label" id="weekLabel">—<small id="weekRange">—</small></div>
@@ -449,8 +449,8 @@ function renderStaff(rec){
   if(!rows.length){document.getElementById('chartStaff').innerHTML='<div class="empty">填写返修周统计后显示技师排名</div>';return}
   var max=0;rows.forEach(function(x){max=Math.max(max,x.v||0)});if(max<=0)max=1;
   var cols=['#2563EB','#0D9488','#5B5BD6','#D97706','#0891B2','#7C3AED'];
-  document.getElementById('chartStaff').innerHTML=rows.map(function(x,i){return '<div class="bar-row"><div class="bar-name" title="'+esc(x.n)+'">'+esc(x.n||'未命名')+'</div><div class="bar-track"><div class="bar-fill" style="width:'+(((x.v||0)/max)*100).toFixed(1)+'%;background:'+cols[i%cols.length]+'"></div></div><div class="bar-val">'+moneyShort(x.v)+'</div></div>'}).join('')+
-    '<div class="mini-note">共 '+rows.length+' 位 / 组；单位：元。点击「填写周报」可修改名单。</div>';
+  document.getElementById('chartStaff').innerHTML=rows.map(function(x,i){return '<div class="bar-row"><div class="bar-name" title="'+esc(x.n)+'">'+esc(x.n||'未命名')+(x.d===null?'':' <span style="color:var(--text-2);font-weight:400">'+n2(x.d)+'单</span>')+'</div><div class="bar-track"><div class="bar-fill" style="width:'+(((x.v||0)/max)*100).toFixed(1)+'%;background:'+cols[i%cols.length]+'"></div></div><div class="bar-val">'+moneyShort(x.v)+'</div></div>'}).join('')+
+    '<div class="mini-note">共 '+rows.length+' 位 / 组；金额单位：元，名字后为完工单量。点击「填写周报」可修改名单。</div>';
 }
 function renderKpiTable(c,p){
   var rows=[
@@ -471,13 +471,13 @@ function renderCatTable(rec){
   var mo=(rec&&rec.monthly)||{}, cats=mo.categories||[];
   var tag=document.getElementById('monthTag');if(tag)tag.textContent=mo.month?(mo.month+' 周度数据'+(mo.reporter?' · 填报人 '+mo.reporter:'')):'周度维度（未填写）';
   if(!cats.length){document.getElementById('catTable').innerHTML='<div class="empty">暂无周度分类数据</div>';return}
-  var h='<table><thead><tr><th>业务类别</th><th class="num">老客户</th><th class="num">新客户</th><th class="num">接单合计</th><th class="num">完工合计</th><th class="num">产值</th><th class="num">回款</th></tr></thead><tbody>';
-  var T=[0,0,0,0,0,0];
-  cats.forEach(function(x){var old=num(x.old),fresh=num(x.fresh),pv=num(x.prevDone),cd=num(x.curDone),out=num(x.output),rc=num(x.received);
+  var h='<table><thead><tr><th>业务类别</th><th class="num">老客户</th><th class="num">新客户</th><th class="num">接单合计</th><th class="num">之前完工</th><th class="num">本周完工</th><th class="num">完工合计</th><th class="num">总产值</th><th class="num">报单量</th><th class="num">回款额</th></tr></thead><tbody>';
+  var T=[0,0,0,0,0,0,0,0,0];
+  cats.forEach(function(x){var old=num(x.old),fresh=num(x.fresh),pv=num(x.prevDone),cd=num(x.curDone),out=num(x.output),rp=num(x.reported),rc=num(x.received);
     var intake=sumOrNull(old,fresh),done=sumOrNull(pv,cd);
-    T[0]+=old||0;T[1]+=fresh||0;T[2]+=intake||0;T[3]+=done||0;T[4]+=out||0;T[5]+=rc||0;
-    h+='<tr><td>'+esc(x.name||'—')+'</td><td class="num">'+(old===null?'—':n2(old))+'</td><td class="num">'+(fresh===null?'—':n2(fresh))+'</td><td class="num">'+n2(intake)+'</td><td class="num">'+n2(done)+'</td><td class="num">'+money(out)+'</td><td class="num">'+money(rc)+'</td></tr>'});
-  h+='<tr style="font-weight:700;background:var(--bg-soft)"><td>合计</td><td class="num">'+n2(T[0])+'</td><td class="num">'+n2(T[1])+'</td><td class="num">'+n2(T[2])+'</td><td class="num">'+n2(T[3])+'</td><td class="num">'+money(T[4])+'</td><td class="num">'+money(T[5])+'</td></tr>';
+    T[0]+=old||0;T[1]+=fresh||0;T[2]+=intake||0;T[3]+=pv||0;T[4]+=cd||0;T[5]+=done||0;T[6]+=out||0;T[7]+=rp||0;T[8]+=rc||0;
+    h+='<tr><td>'+esc(x.name||'—')+'</td><td class="num">'+(old===null?'—':n2(old))+'</td><td class="num">'+(fresh===null?'—':n2(fresh))+'</td><td class="num">'+n2(intake)+'</td><td class="num">'+(pv===null?'—':n2(pv))+'</td><td class="num">'+(cd===null?'—':n2(cd))+'</td><td class="num">'+n2(done)+'</td><td class="num">'+money(out)+'</td><td class="num">'+(rp===null?'—':n2(rp))+'</td><td class="num">'+money(rc)+'</td></tr>'});
+  h+='<tr style="font-weight:700;background:var(--bg-soft)"><td>合计</td><td class="num">'+n2(T[0])+'</td><td class="num">'+n2(T[1])+'</td><td class="num">'+n2(T[2])+'</td><td class="num">'+n2(T[3])+'</td><td class="num">'+n2(T[4])+'</td><td class="num">'+n2(T[5])+'</td><td class="num">'+money(T[6])+'</td><td class="num">'+n2(T[7])+'</td><td class="num">'+money(T[8])+'</td></tr>';
   document.getElementById('catTable').innerHTML=h+'</tbody></table>';
 }
 function renderPlans(rec){
