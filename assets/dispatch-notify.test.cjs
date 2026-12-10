@@ -169,9 +169,22 @@ const nw = {
     const body = JSON.parse(f.calls[0].opts.body);
     assert.strictEqual(body.id, 'DIGEST-20261119');
     assert.strictEqual(body.kind, '已接单未进行提醒');
+    assert.deepStrictEqual(body.atNames, ['刘珍', '罗永豪']);
+    assert.strictEqual(body.engineer, '刘珍、罗永豪');
     assert.ok(body.fault.indexOf('WN-000001') >= 0);
     assert.ok(body.fault.indexOf('已等待5天') >= 0);
     assert.ok(body.customer.indexOf('2 单') >= 0);
+  });
+  await ok('清单责任工程师去重，占位名不进入@名单', async () => {
+    const f = fakeFetch(jsonResponse({ ok: true }));
+    await N.sendDigest([
+      { id: 'WN-1', engineer: '刘珍', days: 1 },
+      { id: 'WN-2', engineer: '刘珍', days: 2 },
+      { id: 'WN-3', engineer: '当班负责人', days: 3 }
+    ], '王鹏', { fetchImpl: f });
+    const body = JSON.parse(f.calls[0].opts.body);
+    assert.deepStrictEqual(body.atNames, ['刘珍']);
+    assert.strictEqual(body.engineer, '刘珍');
   });
   await ok('空清单也发送且写明暂无', async () => {
     const f = fakeFetch(jsonResponse({ ok: true }));
@@ -192,6 +205,52 @@ const nw = {
     assert.strictEqual(r.ok, true);
     assert.strictEqual(f.calls[0].url, 'http://127.0.0.1:1/notify');
     assert.strictEqual(f.calls[0].opts.headers['x-relay-key'], 'test');
+  });
+
+  console.log('\n== 状态更新提醒 ==');
+  await ok('状态 payload 带 scene 与前后状态，责任工程师取工单字段', () => {
+    const p = N.buildStatusPayload('WN', wn, '', '赵维',
+      { from: '未开工', to: '在修', label: '开始维修', note: '已到场' });
+    assert.strictEqual(p.scene, 'status');
+    assert.strictEqual(p.fromStatus, '未开工');
+    assert.strictEqual(p.toStatus, '在修');
+    assert.strictEqual(p.actionLabel, '开始维修');
+    assert.strictEqual(p.note, '已到场');
+    assert.strictEqual(p.engineer, '旧工程师');
+    assert.strictEqual(p.operator, '赵维');
+    assert.ok(p.url.indexOf('kind=WN') >= 0);
+  });
+  await ok('显式工程师入参优先于工单字段', () => {
+    const p = N.buildStatusPayload('NW', nw, '新工程师', '赵维', { from: 'A', to: 'B' });
+    assert.strictEqual(p.engineer, '新工程师');
+  });
+  await ok('缺失状态字段回退为占位符而非空字符串', () => {
+    const p = N.buildStatusPayload('WN', wn, '刘珍', '赵维', {});
+    assert.strictEqual(p.fromStatus, '—');
+    assert.strictEqual(p.toStatus, '—');
+    assert.strictEqual(p.actionLabel, '状态更新');
+    assert.strictEqual(p.note, '—');
+  });
+  await ok('notifyStatus 提交 scene=status 且结果回传', async () => {
+    const f = fakeFetch(jsonResponse({ ok: true, atMatched: true, msg: '提醒已送达' }));
+    const r = await N.notifyStatus('WN', wn, '刘珍', '赵维',
+      { from: '未开工', to: '在修', label: '开始维修', note: '' }, { fetchImpl: f });
+    const body = JSON.parse(f.calls[0].opts.body);
+    assert.strictEqual(body.scene, 'status');
+    assert.strictEqual(body.toStatus, '在修');
+    assert.strictEqual(r.ok, true);
+    assert.strictEqual(r.atMatched, true);
+  });
+  await ok('无责任工程师时不发起网络请求', async () => {
+    const f = fakeFetch(jsonResponse({ ok: true }));
+    const r = await N.notifyStatus('WN', { id: 'X' }, '', '赵维', { from: 'A', to: 'B' }, { fetchImpl: f });
+    assert.strictEqual(r.ok, false);
+    assert.strictEqual(f.calls.length, 0);
+  });
+  await ok('状态提醒支持 force 跳过去重', async () => {
+    const f = fakeFetch(jsonResponse({ ok: true }));
+    await N.notifyStatus('WN', wn, '刘珍', '赵维', { from: 'A', to: 'B' }, { fetchImpl: f, force: true });
+    assert.strictEqual(JSON.parse(f.calls[0].opts.body).force, true);
   });
 
   console.log('\n== 失败重试与 @ 名单 ==');
