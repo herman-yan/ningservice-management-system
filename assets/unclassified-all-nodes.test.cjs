@@ -21,6 +21,7 @@ const HANDLES = {
     'saveUnclassifiedFull', 'classifyUnclassified', 'openUnclassifiedDispatchDialog',
     'confirmUnclassifiedDispatch', 'startUnclassifiedRepair', 'openSpecifyTypeDialog',
     'confirmClassifySkipQuote', 'afMarkOrderClassified', 'afPushShared', 'afAllOrders',
+    'openUnclassifiedForm', 'viewUnclassified', 'afLedgerOfType', 'afRelocateOrder',
     'renderAllRows', 'afDisplayStatus', 'afTypeCell', 'afUnclassifiedStatus',
     'afUnclassifiedStatusFor', 'afOnOrderTypeChange', 'afAutoPull',
     'showModal', 'closeModal', 'openOrderDetail'
@@ -107,7 +108,7 @@ async function runAll(round) {
     h.setInput('f_wn_engineer', '杨国志');
     h.T.saveWarranty('');
     const u = h.T.APP.unclassifiedOrders[0];
-    ok(R + 'N1 生成 U 编号', !!(u && /^U-\d{6}$/.test(u.id)));
+    ok(R + 'N1 生成 NJ 日序号编号', !!(u && /^NJ-\d{8}-001$/.test(u.id)));
     ok(R + 'N1 默认待分类 / 待归类', !!(u && u.orderType === '待分类' && u.status === '待归类'));
     ok(R + 'N1 新建时填了工程师仍保留（先派人后定类型）', !!(u && u.engineer === '杨国志'));
     const h2 = recheck(h, R + 'N1');
@@ -136,15 +137,16 @@ async function runAll(round) {
     ok(R + 'N3 待分类台账已移除原单', !u);
     ok(R + 'N3 生成保外台账单据', !!nw);
     ok(R + 'N3 工单类型落库为「非售后」', !!(nw && nw.orderType === '非售后'));
-    ok(R + 'N3 已派工程师直接进「在修」（跳过保外报价）', !!(nw && nw.status === '在修'));
+    ok(R + 'N3 已派工程师归类后为「未开工」（底层报价确认）', !!(nw && nw.status === '报价确认'));
+    ok(R + 'N3 保外工程师字段已同步', !!(nw && nw.engineer === '杨国志' && nw.repairEngineer === '杨国志'));
     ok(R + 'N3 总览分类列显示「乘用车 - 非售后」', rows(h).indexOf('乘用车 - 非售后') >= 0);
     ok(R + 'N3 总览不再出现「待分类」', rows(h).indexOf('待分类') < 0);
     ok(R + 'N3 留痕写明指定类型与状态', !!(nw && nw.audit.some(a => /指定类型 非售后，状态/.test(a.note || ''))));
     ok(R + 'N3 归类触发 force 整包覆盖', log.some(x => x.body && x.body.force === true));
     ok(R + 'N3 本机写入删除墓碑', !!JSON.parse(h.store['af_deleted_ids'] || '{}')['U-000002']);
     const h2 = recheck(h, R + 'N3');
-    ok(R + 'N3 二次排查：刷新后仍是保外非售后在修',
-      h2.T.APP.nonWarrantyOrders.some(o => o.orderType === '非售后' && o.status === '在修') &&
+    ok(R + 'N3 二次排查：刷新后仍是保外非售后未开工',
+      h2.T.APP.nonWarrantyOrders.some(o => o.orderType === '非售后' && o.status === '报价确认') &&
       !h2.T.APP.unclassifiedOrders.some(o => o.id === 'U-000002'));
   }
 
@@ -164,7 +166,7 @@ async function runAll(round) {
     const cases = [
       { t: '保内', ledger: 'warrantyOrders', status: '已接单' },
       { t: 'EU5检测', ledger: 'warrantyOrders', status: '已接单' },
-      { t: '保外', ledger: 'nonWarrantyOrders', status: '在修' },
+      { t: '保外', ledger: 'nonWarrantyOrders', status: '报价确认' },
       // 批改归保外但不属于非售后：归类后按 NW 状态机重新落在「待客户确认」
       { t: '批改', ledger: 'nonWarrantyOrders', status: '待客户确认' }
     ];
@@ -185,7 +187,7 @@ async function runAll(round) {
     fillEdit(h, '非售后', '杨国志', { loseSelectValue: true });
     const nw = h.T.APP.nonWarrantyOrders.find(o => o.classifiedFrom === 'U-000002');
     ok(R + 'N6 select 值丢失时仍按「非售后」归类', !!nw);
-    ok(R + 'N6 兜底后类型与状态正确', !!(nw && nw.orderType === '非售后' && nw.status === '在修'));
+    ok(R + 'N6 兜底后类型与状态正确', !!(nw && nw.orderType === '非售后' && nw.status === '报价确认'));
     ok(R + 'N6 隐藏字段记录用户选择', h.get('f_wn_orderType_picked').value === '非售后');
   }
 
@@ -300,21 +302,30 @@ async function runAll(round) {
     ok(R + 'N13 分类列显示「乘用车 - 非售后」', rows(h).indexOf('乘用车 - 非售后') >= 0);
     ok(R + 'N13 状态列不再显示「待归类」', rows(h).indexOf('>待归类<') < 0);
     ok(R + 'N13 afUnclassifiedStatusFor 纯函数口径',
-      h.T.afUnclassifiedStatusFor('非售后', true, '待归类') === '在修' &&
+      h.T.afUnclassifiedStatusFor('非售后', true, '待归类') === '报价确认' &&
       h.T.afUnclassifiedStatusFor('保内', false, '待归类') === '未派工' &&
       h.T.afUnclassifiedStatusFor('待分类', false, '待归类') === '待归类' &&
       h.T.afUnclassifiedStatusFor('非售后', false, '在修') === '在修');
   }
 
-  // ===== N14 详情入口 =====
+  // ===== N14 详情入口：点编号先进展示页，点编辑才进表单 =====
   {
-    group(R + 'N14 编号点击进入详情');
+    group(R + 'N14 编号点击先进详情页');
     const h = mk([]);
     h.T.openOrderDetail('U', 'U-000002');
-    ok(R + 'N14 详情弹窗标题为编辑未分类工单',
-      /编辑未分类工单 - U-000002/.test(h.get('modalContent').innerHTML || ''));
-    ok(R + 'N14 工单类型下拉含「非售后」', (h.get('modalContent').innerHTML || '').indexOf('非售后') >= 0);
-    ok(R + 'N14 隐藏兜底字段存在', (h.get('modalContent').innerHTML || '').indexOf('f_wn_orderType_picked') >= 0);
+    const detailHtml = h.get('modalContent').innerHTML || '';
+    ok(R + 'N14 详情弹窗标题为待分类工单详情',
+      /待分类工单详情 - U-000002/.test(detailHtml));
+    ok(R + 'N14 详情展示基本信息与故障', detailHtml.indexOf('基本信息') >= 0 && detailHtml.indexOf('故障描述') >= 0);
+    ok(R + 'N14 详情底部有编辑按钮', detailHtml.indexOf("openUnclassifiedForm('U-000002')") >= 0);
+    ok(R + 'N14 详情底部有指定类型按钮', detailHtml.indexOf("openSpecifyTypeDialog('U-000002')") >= 0);
+    ok(R + 'N14 详情不直接渲染编辑表单', detailHtml.indexOf('f_wn_orderType_picked') < 0);
+    // 点编辑后才出现表单
+    h.T.openUnclassifiedForm('U-000002');
+    const formHtml = h.get('modalContent').innerHTML || '';
+    ok(R + 'N14 点编辑后进编辑表单', /编辑未分类工单 - U-000002/.test(formHtml));
+    ok(R + 'N14 表单工单类型下拉含「非售后」', formHtml.indexOf('非售后') >= 0);
+    ok(R + 'N14 表单隐藏兜底字段存在', formHtml.indexOf('f_wn_orderType_picked') >= 0);
   }
 }
 
