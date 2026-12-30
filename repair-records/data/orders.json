@@ -1,0 +1,92 @@
+{
+  "updatedAt": "2026-12-30 14:10",
+  "source": "报修小程序云数据库 repair_requests 集合导出",
+  "orders": [
+    {
+      "_id": "dd05bf116b2c9deb06dd560c32c17bf5",
+      "batteryNo": "",
+      "batteryPn": "",
+      "contactName": "未填写",
+      "contactPhone": "17759351815",
+      "createdAt": 1798086123406,
+      "expectTime": "",
+      "faultCategories": [
+        "power_loss"
+      ],
+      "faultDesc": "无法上高压",
+      "location": {
+        "accuracy": 0,
+        "address": "北京市北京市大兴区荣华街道科创二街6号",
+        "city": "",
+        "district": "",
+        "latitude": 39.816425,
+        "locatedAt": 1798086014054,
+        "longitude": 116.533226,
+        "province": "",
+        "source": "map"
+      },
+      "phone": "17759351815",
+      "photos": [
+        {
+          "fileID": "cloud://kehubaoxiu-1-d2gy798133ed375ad.6b65-kehubaoxiu-1-d2gy798133ed375ad-1539397149/repair/tmp-my121sng/overall/01-my121snhkt2ex.jpg",
+          "name": "overall_1",
+          "size": 67983,
+          "source": "album",
+          "type": "overall",
+          "uploadedAt": 1798086120289
+        },
+        {
+          "fileID": "cloud://kehubaoxiu-1-d2gy798133ed375ad.6b65-kehubaoxiu-1-d2gy798133ed375ad-1539397149/repair/tmp-my121sng/dashboard/02-my121tur1o8r1.jpg",
+          "name": "dashboard_2",
+          "size": 67983,
+          "source": "album",
+          "type": "dashboard",
+          "uploadedAt": 1798086121050
+        },
+        {
+          "fileID": "cloud://kehubaoxiu-1-d2gy798133ed375ad.6b65-kehubaoxiu-1-d2gy798133ed375ad-1539397149/repair/tmp-my121sng/battery_plate/03-my121ufvmawvy.jpg",
+          "name": "battery_plate_3",
+          "size": 67983,
+          "source": "album",
+          "type": "battery_plate",
+          "uploadedAt": 1798086121963
+        },
+        {
+          "fileID": "cloud://kehubaoxiu-1-d2gy798133ed375ad.6b65-kehubaoxiu-1-d2gy798133ed375ad-1539397149/repair/tmp-my121sng/vin_plate/04-my121v591pnwg.jpg",
+          "name": "vin_plate_4",
+          "size": 102740,
+          "source": "album",
+          "type": "vin_plate",
+          "uploadedAt": 1798086122765
+        },
+        {
+          "fileID": "cloud://kehubaoxiu-1-d2gy798133ed375ad.6b65-kehubaoxiu-1-d2gy798133ed375ad-1539397149/repair/tmp-my121sng/fault_part/05-my121vri44ust.jpg",
+          "name": "fault_part_5",
+          "size": 53081,
+          "source": "album",
+          "type": "fault_part",
+          "uploadedAt": 1798086123523
+        }
+      ],
+      "plateNo": "",
+      "requestNo": "20261224-BJ01-0001",
+      "source": "miniapp",
+      "stationId": "BJ01",
+      "stationName": "宁家服务",
+      "status": "submitted",
+      "statusLog": [
+        {
+          "at": 1798086123406,
+          "by": "17759351815",
+          "from": "",
+          "note": "客户提交报修",
+          "to": "submitted"
+        }
+      ],
+      "updatedAt": 1798086123406,
+      "vehicleModel": "",
+      "vin": "",
+      "warrantyGuess": "pending"
+    }
+  ]
+}

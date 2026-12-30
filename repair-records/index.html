@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0E2A47">
+<meta name="description" content="客户报修记录台 · 报修单在线台账、状态统计、筛选检索与处理进度 · 宁家服务数字化运营系统">
+<title>客户报修记录台 · 宁家服务数字化运营系统</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231B4A8B'/%3E%3Cpath d='M16 6a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7z' fill='none' stroke='white' stroke-width='2'/%3E%3Ccircle cx='16' cy='13' r='2.5' fill='white'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.cn" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.cn" crossorigin>
+<link href="https://fonts.googleapis.cn/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   客户报修记录台 · 沿用宁家服务数字化运营系统设计系统
+   数据：页面打开时读取 data/orders.json，离线时回退内嵌快照
+   ============================================================ */
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --brand:#0E2A47; --brand-2:#15395B; --brand-line:#1E4A7A;
+  --blue:#1B4A8B; --blue-dark:#12325F; --blue-2:#2E6FC7; --blue-50:#EEF4FC; --blue-100:#DCE9F8;
+  --c-blue:#2563EB; --c-green:#15803D; --c-amber:#D97706; --c-red:#B42318;
+  --st-online:#15803D;
+  --bg:#F4F6FB; --bg-soft:#EEF2F8; --card:#FFFFFF;
+  --border:#E5E9F1; --border-2:#DCE2EC;
+  --text:#1F2A3A; --text-2:#5B6B82; --text-3:#93A1B5;
+  --shadow-sm:0 1px 2px rgba(16,32,64,.05);
+  --shadow:0 1px 3px rgba(16,32,64,.06),0 10px 28px rgba(16,32,64,.06);
+  --shadow-lg:0 4px 12px rgba(16,32,64,.08),0 18px 42px rgba(16,32,64,.10);
+  --radius:16px; --radius-sm:11px;
+  --font-sans:'Inter','Noto Sans SC',-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{
+  font-family:var(--font-sans);font-weight:400;font-size:14px;line-height:1.6;
+  background-color:var(--bg);
+  background-image:radial-gradient(rgba(16,42,71,.035) 1px,transparent 1px);
+  background-size:22px 22px;color:var(--text);min-height:100vh;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow-x:hidden;
+}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+button{font:inherit;cursor:pointer}
+svg{display:block}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px 60px}
+
+/* ---------- 顶栏（与主站一致） ---------- */
+.topbar{
+  background:linear-gradient(120deg,rgba(14,42,71,.97),rgba(21,57,91,.97));
+  color:#fff;position:sticky;top:0;z-index:50;
+  box-shadow:0 1px 0 rgba(255,255,255,.06),0 6px 22px rgba(14,42,71,.18);
+}
+.topbar-inner{max-width:1160px;margin:0 auto;padding:0 24px;height:66px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.brand{display:flex;align-items:center;gap:14px;min-width:0}
+.brand-chip{background:#fff;border-radius:10px;padding:7px 15px;line-height:0;flex-shrink:0;box-shadow:0 1px 2px rgba(0,0,0,.16),0 3px 10px rgba(14,42,71,.28)}
+.brand-logo{height:34px;width:auto;display:block;object-fit:contain}
+.brand-divider{width:1px;height:28px;background:rgba(255,255,255,.20);flex-shrink:0}
+.brand-name{font-size:15px;font-weight:600;letter-spacing:.5px}
+.brand-sub{font-size:11.5px;color:rgba(255,255,255,.62);margin-top:1px}
+.topbar-right{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.back-link{display:inline-flex;align-items:center;gap:7px;color:rgba(255,255,255,.9);font-size:13px;padding:8px 14px;border-radius:9px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);transition:.18s}
+.back-link:hover{background:rgba(255,255,255,.16);text-decoration:none}
+.back-link svg{width:15px;height:15px}
+.demo-link{font-size:12.5px;color:rgba(255,255,255,.72);padding:8px 10px;border-radius:9px;transition:.18s}
+.demo-link:hover{color:#fff;background:rgba(255,255,255,.10);text-decoration:none}
+
+/* ---------- 标题区 ---------- */
+.stage-head{max-width:1160px;margin:0 auto;padding:30px 24px 0}
+.kicker{font-size:11px;font-weight:600;letter-spacing:1.6px;text-transform:uppercase;color:var(--blue-2);margin-bottom:8px}
+.stage-title{font-size:27px;font-weight:700;letter-spacing:.4px;color:var(--brand);line-height:1.3}
+.stage-sub{font-size:13.5px;color:var(--text-2);margin-top:8px;max-width:860px;line-height:1.8}
+.stage-meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.stage-meta span{font-size:12px;color:var(--text-2);background:#fff;border:1px solid var(--border);border-radius:20px;padding:5px 12px;box-shadow:var(--shadow-sm)}
+.stage-meta b{color:var(--blue-dark);font-weight:600;font-variant-numeric:tabular-nums}
+.notice{margin:16px 0 20px;background:#FFF8E8;border:1px solid #F3DFB0;border-left:3px solid #D97706;border-radius:9px;padding:10px 14px;font-size:12.5px;color:#8A5A12}
+
+/* ---------- 统计 ---------- */
+.stats{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:13px 15px;cursor:pointer;box-shadow:var(--shadow-sm);transition:.16s var(--ease)}
+.stat:hover{border-color:#B9CBE8;transform:translateY(-1px);box-shadow:var(--shadow)}
+.stat.on{border-color:var(--blue);box-shadow:0 0 0 2px rgba(27,74,139,.12)}
+.stat .n{font-size:24px;font-weight:650;line-height:1.2;color:var(--blue-dark);font-variant-numeric:tabular-nums}
+.stat .t{font-size:12px;color:var(--text-3);margin-top:2px}
+
+/* ---------- 工具栏 ---------- */
+.toolbar{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:13px 15px;margin-bottom:14px;box-shadow:var(--shadow-sm)}
+.searchrow{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.search{flex:1;min-width:220px;position:relative}
+.search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--text-3)}
+.search input{width:100%;border:1px solid var(--border);border-radius:8px;padding:9px 12px 9px 34px;font-size:14px;font-family:inherit;color:var(--text);background:#FBFCFE;outline:none}
+.search input:focus{border-color:var(--blue);background:#fff;box-shadow:0 0 0 3px rgba(27,74,139,.09)}
+button.btn{font-family:inherit;font-size:12.5px;cursor:pointer;border-radius:8px;border:1px solid var(--border);background:#fff;color:var(--text-2);padding:8px 12px;white-space:nowrap;transition:.16s}
+button.btn:hover{border-color:var(--blue);color:var(--blue);background:var(--blue-50)}
+button.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+button.btn.primary:hover{background:var(--blue-dark);color:#fff}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:11px}
+.chip{font-size:12px;padding:5px 12px;border-radius:20px;border:1px solid var(--border);background:#fff;color:var(--text-2)}
+.chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.listinfo{font-size:12.5px;color:var(--text-3);margin:0 2px 10px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+
+/* ---------- 列表 ---------- */
+.list{display:flex;flex-direction:column;gap:12px}
+.rec{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;box-shadow:var(--shadow-sm)}
+.rec.hl{border-color:var(--blue);box-shadow:0 0 0 3px rgba(27,74,139,.12)}
+.cardhd{display:flex;align-items:center;gap:10px;padding:13px 16px;cursor:pointer;flex-wrap:wrap}
+.cardhd:hover{background:#FAFCFF}
+.no{font-size:15px;font-weight:650;color:var(--blue-dark);font-variant-numeric:tabular-nums;letter-spacing:.2px}
+.badge{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:20px;white-space:nowrap}
+.time{font-size:12px;color:var(--text-3);margin-left:auto}
+.arrow{width:16px;height:16px;color:var(--text-3);transition:transform .2s;flex:none}
+.rec.open .arrow{transform:rotate(180deg)}
+.summary{padding:0 16px 13px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px 20px}
+.sline{font-size:13px;color:var(--text-2);display:flex;gap:7px;min-width:0}
+.sline .k{color:var(--text-3);flex:none}
+.sline .v{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ftags{display:flex;gap:5px;flex-wrap:wrap;padding:0 16px 13px}
+.ftag{font-size:11.5px;background:#F0F4FA;color:var(--blue-dark);border-radius:5px;padding:2px 8px}
+.detail{border-top:1px solid var(--border);background:#FBFCFE;padding:16px;display:none}
+.rec.open .detail{display:block}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.block{background:#fff;border:1px solid var(--border);border-radius:9px;padding:13px 15px;min-width:0}
+.block.full{grid-column:1/-1}
+.btitle{font-size:12px;font-weight:650;color:var(--blue-dark);letter-spacing:.4px;margin:0 0 9px;padding-bottom:7px;border-bottom:1px solid var(--border)}
+.kv{display:grid;grid-template-columns:88px 1fr;gap:5px 10px;font-size:12.5px}
+.kv .k{color:var(--text-3)}
+.kv .v{color:var(--text);word-break:break-all}
+.muted{color:var(--text-3)}
+.mini{font-size:11px;padding:2px 8px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--blue);margin-left:6px}
+.mini:hover{background:var(--blue-50)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;color:var(--text-3);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:7px 8px;border-bottom:1px solid #F0F2F6;color:var(--text-2);vertical-align:top}
+tr:last-child td{border-bottom:none}
+.timeline{list-style:none;margin:0;padding:0}
+.timeline li{position:relative;padding:0 0 14px 20px;border-left:2px solid #DDE5F2;margin-left:5px}
+.timeline li:last-child{border-left-color:transparent;padding-bottom:0}
+.timeline li::before{content:"";position:absolute;left:-6px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--blue);border:2px solid #fff;box-shadow:0 0 0 1px #DDE5F2}
+.timeline .tt{font-size:13px;font-weight:600;color:var(--text)}
+.timeline .tm{font-size:11.5px;color:var(--text-3);margin-left:8px;font-weight:400}
+.timeline .tn{font-size:12px;color:var(--text-2)}
+.dactions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.empty{background:#fff;border:1px dashed var(--border-2);border-radius:12px;padding:48px 20px;text-align:center;color:var(--text-3)}
+.empty b{display:block;color:var(--text-2);font-size:15px;margin-bottom:6px}
+.foot{margin-top:22px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:16px 18px;font-size:12.5px;color:var(--text-2);box-shadow:var(--shadow-sm)}
+.foot h3{font-size:13px;color:var(--blue-dark);margin:0 0 8px}
+.foot p{margin:5px 0}
+.foot code{background:#F0F3F8;border-radius:4px;padding:1px 6px;font-family:Consolas,Monaco,monospace;font-size:12px;color:var(--blue-dark)}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:var(--brand);color:#fff;padding:9px 18px;border-radius:8px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:99;box-shadow:var(--shadow-lg)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.modal{position:fixed;inset:0;background:rgba(16,26,45,.5);display:none;align-items:center;justify-content:center;padding:20px;z-index:60}
+.modal.show{display:flex}
+.mbox{background:#fff;border-radius:12px;padding:22px;width:min(520px,100%);box-shadow:0 18px 50px rgba(0,0,0,.2)}
+.mbox h3{margin:0 0 8px;font-size:16px;color:var(--blue-dark)}
+.mbox p{font-size:13px;color:var(--text-2);margin:0 0 14px}
+.mbox textarea{width:100%;height:150px;border:1px solid var(--border);border-radius:8px;padding:10px;font-family:Consolas,Monaco,monospace;font-size:12px;resize:vertical;outline:none}
+.mbox textarea:focus{border-color:var(--blue)}
+.mact{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}
+
+/* ---------- 访问口令门（与主站一致，解锁状态跨页面共享） ---------- */
+body.locked > *:not(.gate){display:none !important}
+.gate{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;padding:24px;
+  background:radial-gradient(1100px 560px at 50% -8%,#1B3E63 0%,#0E2A47 46%,#091B2E 100%)}
+body.locked .gate{display:flex}
+.gate-card{width:100%;max-width:384px;background:#fff;border-radius:18px;padding:34px 30px 26px;box-shadow:0 26px 64px rgba(0,0,0,.46);text-align:center}
+.gate-mark{width:52px;height:52px;margin:0 auto 16px;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:24px;background:linear-gradient(135deg,#1E4A7A,#0E2A47)}
+.gate-title{font-size:17px;font-weight:700;color:#1F2A3A;letter-spacing:.2px}
+.gate-hint{font-size:13px;color:#6B7A90;margin:8px 0 20px;line-height:1.6}
+.gate-input{width:100%;padding:12px 14px;font-size:15px;color:#1F2A3A;background:#F4F6FB;border:1px solid #DCE2EC;border-radius:11px;letter-spacing:2px;outline:none;transition:border-color .15s,box-shadow .15s}
+.gate-input:focus{border-color:#2563EB;box-shadow:0 0 0 3px rgba(37,99,235,.15);background:#fff}
+.gate-btn{width:100%;margin-top:12px;padding:12px;border:0;border-radius:11px;cursor:pointer;background:linear-gradient(135deg,#1E4A7A,#0E2A47);color:#fff;font-size:15px;font-weight:600;letter-spacing:2px}
+.gate-btn:hover{filter:brightness(1.12)}
+.gate-err{min-height:18px;margin-top:10px;font-size:13px;color:#DC2626}
+.gate-foot{margin-top:14px;font-size:12px;color:#93A1B5}
+@media(max-width:860px){
+  .stats{grid-template-columns:repeat(3,1fr)}
+  .grid{grid-template-columns:1fr}
+  .time{margin-left:0}
+  .wrap,.stage-head,.topbar-inner{padding-left:14px;padding-right:14px}
+  .stage-title{font-size:22px}
+  .brand-sub{display:none}
+  .demo-link{display:none}
+}
+@media print{
+  body{background:#fff}
+  .topbar{position:static;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .toolbar,.dactions,.notice,.toast,.modal,.arrow,.mini,.topbar-right{display:none !important}
+  .rec{break-inside:avoid;box-shadow:none}
+  .detail{display:block !important}
+  .rec{border-color:#ccc}
+}
+</style>
+</head>
+<body class="locked">
+
+<div class="gate" id="accessGate" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+  <div class="gate-card">
+    <div class="gate-mark">🔒</div>
+    <h2 class="gate-title" id="gateTitle">宁家服务数字化运营系统</h2>
+    <p class="gate-hint">请输入访问口令后进入</p>
+    <input id="gateInput" class="gate-input" type="password" placeholder="访问口令" autocomplete="current-password" aria-label="访问口令">
+    <button id="gateBtn" class="gate-btn" type="button">进 入</button>
+    <div class="gate-err" id="gateErr"></div>
+    <div class="gate-foot">仅限授权人员使用</div>
+  </div>
+</div>
+<script>
+/* 与主站一致的访问口令门：同域 sessionStorage 共享解锁状态 */
+(function(){
+  var PASS='ningjia1', KEY='nj.gate.ok';
+  var gate=document.getElementById('accessGate'), inp=document.getElementById('gateInput');
+  var btn=document.getElementById('gateBtn'), err=document.getElementById('gateErr');
+  function unlock(silent){
+    document.body.classList.remove('locked');
+    if(gate) gate.style.display='none';
+    if(silent!==true){try{sessionStorage.setItem(KEY,'1')}catch(e){}}
+    window.dispatchEvent(new Event('resize'));
+    setTimeout(function(){window.dispatchEvent(new Event('gate:unlocked'))},60);
+  }
+  var already=false; try{already=sessionStorage.getItem(KEY)==='1'}catch(e){}
+  if(already){unlock(true);return}
+  function submit(){
+    if((inp.value||'').trim()===PASS){err.textContent='';unlock()}
+    else{err.textContent='口令不正确，请重新输入';inp.value='';inp.focus()}
+  }
+  btn.addEventListener('click',submit);
+  inp.addEventListener('keydown',function(e){if(e.key==='Enter')submit()});
+  setTimeout(function(){inp.focus()},60);
+})();
+</script>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-chip"><img class="brand-logo" src="../assets/logo.png" alt="宁家服务"></div>
+      <span class="brand-divider"></span>
+      <div class="brand-text">
+        <div class="brand-name">客户报修记录台</div>
+        <div class="brand-sub">服务运营 · 报修单在线台账</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <a class="demo-link" href="../customer-repair/">功能演示 →</a>
+      <a class="back-link" href="../">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        返回工作台
+      </a>
+    </div>
+  </div>
+</header>
+
+<div class="stage-head">
+  <div class="kicker">Customer Repair · Online Records</div>
+  <h1 class="stage-title">客户报修记录台</h1>
+  <p class="stage-sub">客户在报修小程序提交后，报修单会汇总到这里：按状态统计、按单号 / 手机号 / 车牌 / 故障 / 地址检索，点开可查看车辆信息、客户定位、故障照片清单与处理进度时间线。页面打开时自动读取最新数据文件。</p>
+  <div class="stage-meta">
+    <span>数据更新：<b id="updatedAt">—</b></span>
+    <span>共 <b id="totalTop">0</b> 条报修记录</span>
+    <span>数据来源：<b>报修小程序云数据库</b></span>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="notice">内部资料：页面含客户联系电话与车辆位置，仅限服务站内部查看，请勿对外转发。默认对手机号做掩码处理，需要联系客户时可在详情里展开。</div>
+
+  <section class="stats" id="stats"></section>
+
+  <section class="toolbar">
+    <div class="searchrow">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="q" type="search" placeholder="搜单号 / 手机号 / 车牌 / 故障 / 地址" autocomplete="off">
+      </div>
+      <button class="btn" id="btnRefresh">刷新数据</button>
+      <button class="btn" id="btnExpand">全部展开</button>
+      <button class="btn" id="btnPrint">打印 / 存 PDF</button>
+      <button class="btn primary" id="btnImport">导入新数据</button>
+    </div>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <div class="listinfo"><span id="listInfo">—</span><span>点击任意卡片展开完整信息</span></div>
+  <section class="list" id="list"></section>
+
+  <section class="foot">
+    <h3>数据说明与刷新方法</h3>
+    <p>本页数据来自报修小程序云数据库 <code>repair_requests</code> 集合的导出结果，页面打开时自动读取同目录下的 <code>data/orders.json</code>；若离线打开或读取失败，则回退到页面内嵌的最近一次快照，因此双击本地文件也能查看。</p>
+    <p>更新数据：把新导出的 JSON 覆盖 <code>data/orders.json</code> 并提交到站点仓库，页面下次打开即为最新结果；点右上角「刷新数据」可立即重新读取。「导入新数据」用于临时查看一份新导出的 JSON，不会上传或改动任何文件。</p>
+    <p>单号深链：在网址后加 <code>?no=报修单号</code> 可直接定位并展开某一单，便于从群消息或钉钉卡片里点进来查看。</p>
+  </section>
+</div>
+
+<input type="file" id="file" accept=".json,application/json" hidden>
+<div class="modal" id="modal"><div class="mbox">
+  <h3>导入报修数据</h3>
+  <p>选择云数据库导出的 JSON 文件，或直接把 JSON 内容粘贴到下方。仅在本页临时查看，不会上传、不会改动任何文件。</p>
+  <textarea id="paste" placeholder='粘贴 JSON 内容，例如 [{"requestNo":"20261224-BJ01-0001", ...}]'></textarea>
+  <div class="mact"><button class="btn" id="btnFile">选择 JSON 文件</button><button class="btn" id="btnCancel">取消</button><button class="btn primary" id="btnLoad">加载数据</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>/**
+ * board.js —— 报修记录网页的纯逻辑层（无 DOM 依赖，可被 Node 直接测试）
+ * 数据口径与小程序 utils/config.js、云函数 requestRepo.js 保持一致。
+ */
+(function (global) {
+  'use strict';
+
+  var STATUS = {
+    submitted: { label: '待受理', color: '#C77700', bg: '#FFF4E0' },
+    accepted:  { label: '已受理', color: '#1B4A8B', bg: '#E8F0FB' },
+    converted: { label: '已转工单', color: '#1B7F5A', bg: '#E5F5EE' },
+    rejected:  { label: '已驳回', color: '#B03A3A', bg: '#FCECEC' },
+    closed:    { label: '已关闭', color: '#6B7280', bg: '#F0F1F3' }
+  };
+  var STATUS_ORDER = ['submitted', 'accepted', 'converted', 'rejected', 'closed'];
+
+  var FAULT = {
+    power_loss: '无法启动 / 无法上电',
+    range_drop: '续航明显下降',
+    warning_light: '仪表故障灯报警',
+    noise: '异响 / 抖动',
+    leak: '漏液 / 渗漏',
+    accident: '事故 / 碰撞受损',
+    charge_fail: '无法充电',
+    overheat: '温度异常 / 过热',
+    other: '其他'
+  };
+
+  var PHOTO = {
+    overall: '车辆整体照',
+    dashboard: '里程照片',
+    battery_plate: '电池铭牌照',
+    vin_plate: '车架号铭牌照',
+    fault_part: '故障照片'
+  };
+
+  /** 毫秒时间戳 → 北京时间 YYYY-MM-DD HH:mm */
+  function fmtTime(ts) {
+    var n = Number(ts);
+    if (!isFinite(n) || n <= 0) return '—';
+    var d = new Date(n + 8 * 3600 * 1000);
+    function p(x) { return String(x).padStart(2, '0'); }
+    return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate())
+      + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+  }
+
+  function fmtDate(ts) { return fmtTime(ts).slice(0, 10); }
+
+  function relativeTime(ts) {
+    var n = Number(ts);
+    if (!isFinite(n) || n <= 0) return '—';
+    var diff = Date.now() - n;
+    if (diff < 0) return fmtTime(ts);
+    if (diff < 60 * 1000) return '刚刚';
+    if (diff < 3600 * 1000) return Math.floor(diff / 60000) + ' 分钟前';
+    if (diff < 24 * 3600 * 1000) return Math.floor(diff / 3600000) + ' 小时前';
+    if (diff < 7 * 24 * 3600 * 1000) return Math.floor(diff / 86400000) + ' 天前';
+    return fmtDate(ts);
+  }
+
+  function maskPhone(s) {
+    var v = String(s || '');
+    return /^\d{11}$/.test(v) ? v.slice(0, 3) + '****' + v.slice(7) : (v || '—');
+  }
+
+  function humanSize(n) {
+    var b = Number(n);
+    if (!isFinite(b) || b <= 0) return '—';
+    if (b < 1024) return b + ' B';
+    if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+    return (b / 1048576).toFixed(1) + ' MB';
+  }
+
+  function statusOf(o) {
+    var s = String((o && o.status) || 'submitted');
+    return STATUS[s] ? s : 'submitted';
+  }
+
+  function faultLabels(o) {
+    var arr = (o && o.faultCategories) || [];
+    if (!Array.isArray(arr)) arr = [arr];
+    return arr.filter(Boolean).map(function (k) { return FAULT[k] || String(k); });
+  }
+
+  function photoRows(o) {
+    var arr = (o && o.photos) || [];
+    if (!Array.isArray(arr)) return [];
+    return arr.map(function (p, i) {
+      return {
+        index: i + 1,
+        name: PHOTO[p && p.type] || (p && p.name) || '照片 ' + (i + 1),
+        source: (p && p.source) === 'camera' ? '拍照' : ((p && p.source) === 'album' ? '相册' : '未标注'),
+        size: humanSize(p && p.size),
+        fileID: (p && p.fileID) || ''
+      };
+    });
+  }
+
+  function timeline(o) {
+    var arr = (o && o.statusLog) || [];
+    if (!Array.isArray(arr)) return [];
+    return arr.slice().sort(function (a, b) { return Number(a.at) - Number(b.at); }).map(function (x) {
+      return { at: fmtTime(x.at), label: STATUS[x.to] ? STATUS[x.to].label : String(x.to || ''), note: String(x.note || ''), by: String(x.by || '') };
+    });
+  }
+
+  /** 兼容多种输入：数组 / {list,orders} / 云函数返回 {data:[...]} / 单条对象 */
+  function normalize(input) {
+    var list;
+    if (Array.isArray(input)) list = input;
+    else if (input && Array.isArray(input.data)) list = input.data;
+    else if (input && Array.isArray(input.list)) list = input.list;
+    else if (input && Array.isArray(input.orders)) list = input.orders;
+    else if (input && typeof input === 'object' && (input.requestNo || input._id)) list = [input];
+    else if (input && input.result && Array.isArray(input.result.data)) list = input.result.data;
+    else list = [];
+    return list.filter(function (o) { return o && typeof o === 'object'; }).sort(function (a, b) {
+      return Number(b.createdAt || 0) - Number(a.createdAt || 0);
+    });
+  }
+
+  function stats(list) {
+    var s = { total: list.length };
+    STATUS_ORDER.forEach(function (k) { s[k] = 0; });
+    list.forEach(function (o) { s[statusOf(o)] += 1; });
+    return s;
+  }
+
+  function searchText(o) {
+    var loc = o.location || {};
+    return [
+      o.requestNo, o.contactPhone, o.phone, o.plateNo, o.vin, o.batteryNo,
+      o.vehicleModel, o.faultDesc, o.stationName, o.stationId, o.workOrderNo,
+      loc.address, faultLabels(o).join(' '), maskPhone(o.contactPhone || o.phone)
+    ].map(function (x) { return String(x == null ? '' : x).toLowerCase(); }).join(' ');
+  }
+
+  function filter(list, opt) {
+    var o = opt || {};
+    var q = String(o.q || '').trim().toLowerCase();
+    var status = String(o.status || 'all');
+    return list.filter(function (x) {
+      if (status !== 'all' && statusOf(x) !== status) return false;
+      if (!q) return true;
+      return searchText(x).indexOf(q) >= 0;
+    });
+  }
+
+  /** 结构化视图模型（渲染层只负责拼 HTML，不含业务判断） */
+  function viewModel(o) {
+    var loc = o.location || {};
+    return {
+      id: String(o._id || o.requestNo || ''),
+      requestNo: String(o.requestNo || '—'),
+      status: statusOf(o),
+      statusLabel: STATUS[statusOf(o)].label,
+      createdAt: fmtTime(o.createdAt),
+      createdDate: fmtDate(o.createdAt),
+      relative: relativeTime(o.createdAt),
+      contactName: String(o.contactName || '未填写'),
+      contactPhone: String(o.contactPhone || o.phone || ''),
+      phoneMasked: maskPhone(o.contactPhone || o.phone),
+      stationName: String(o.stationName || '—'),
+      stationId: String(o.stationId || ''),
+      faults: faultLabels(o),
+      faultDesc: String(o.faultDesc || ''),
+      address: String(loc.address || '未填写'),
+      lat: loc.latitude, lng: loc.longitude,
+      hasMap: isFinite(Number(loc.latitude)) && isFinite(Number(loc.longitude)),
+      locationSource: loc.source === 'map' ? '地图选点' : (loc.source === 'auto' ? '自动定位' : '未标注'),
+      plateNo: String(o.plateNo || ''),
+      vin: String(o.vin || ''),
+      batteryNo: String(o.batteryNo || ''),
+      batteryPn: String(o.batteryPn || ''),
+      vehicleModel: String(o.vehicleModel || ''),
+      workOrderNo: String(o.workOrderNo || ''),
+      auditNote: String(o.auditNote || ''),
+      photos: photoRows(o),
+      timeline: timeline(o)
+    };
+  }
+
+  var API = {
+    STATUS: STATUS, STATUS_ORDER: STATUS_ORDER, FAULT: FAULT, PHOTO: PHOTO,
+    fmtTime: fmtTime, fmtDate: fmtDate, relativeTime: relativeTime,
+    maskPhone: maskPhone, humanSize: humanSize,
+    statusOf: statusOf, faultLabels: faultLabels, photoRows: photoRows, timeline: timeline,
+    normalize: normalize, stats: stats, filter: filter, searchText: searchText, viewModel: viewModel
+  };
+
+  global.BOARD = API;
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>var SNAPSHOT = [{"_id":"dd05bf116b2c9deb06dd560c32c17bf5","batteryNo":"","batteryPn":"","contactName":"未填写","contactPhone":"17759351815","createdAt":1798086123406,"expectTime":"","faultCategories":["power_loss"],"faultDesc":"无法上高压","location":{"accuracy":0,"address":"北京市北京市大兴区荣华街道科创二街6号","city":"","district":"","latitude":39.816425,"locatedAt":1798086014054,"longitude":116.533226,"province":"","source":"map"},"phone":"17759351815","photos":[{"fileID":"cloud://kehubaoxiu-1-d2gy798133ed375ad.6b65-kehubaoxiu-1-d2gy798133ed375ad-1539397149/repair/tmp-my121sng/overall/01-my121snhkt2ex.jpg","name":"overall_1","size":67983,"source":"album","type":"overall","uploadedAt":1798086120289},{"fileID":"cloud://kehubaoxiu-1-d2gy798133ed375ad.6b65-kehubaoxiu-1-d2gy798133ed375ad-1539397149/repair/tmp-my121sng/dashboard/02-my121tur1o8r1.jpg","name":"dashboard_2","size":67983,"source":"album","type":"dashboard","uploadedAt":1798086121050},{"fileID":"cloud://kehubaoxiu-1-d2gy798133ed375ad.6b65-kehubaoxiu-1-d2gy798133ed375ad-1539397149/repair/tmp-my121sng/battery_plate/03-my121ufvmawvy.jpg","name":"battery_plate_3","size":67983,"source":"album","type":"battery_plate","uploadedAt":1798086121963},{"fileID":"cloud://kehubaoxiu-1-d2gy798133ed375ad.6b65-kehubaoxiu-1-d2gy798133ed375ad-1539397149/repair/tmp-my121sng/vin_plate/04-my121v591pnwg.jpg","name":"vin_plate_4","size":102740,"source":"album","type":"vin_plate","uploadedAt":1798086122765},{"fileID":"cloud://kehubaoxiu-1-d2gy798133ed375ad.6b65-kehubaoxiu-1-d2gy798133ed375ad-1539397149/repair/tmp-my121sng/fault_part/05-my121vri44ust.jpg","name":"fault_part_5","size":53081,"source":"album","type":"fault_part","uploadedAt":1798086123523}],"plateNo":"","requestNo":"20261224-BJ01-0001","source":"miniapp","stationId":"BJ01","stationName":"宁家服务","status":"submitted","statusLog":[{"at":1798086123406,"by":"17759351815","from":"","note":"客户提交报修","to":"submitted"}],"updatedAt":1798086123406,"vehicleModel":"","vin":"","warrantyGuess":"pending"}]; var ORDERS = SNAPSHOT; var UPDATED_AT = "2026-12-30 14:10";</script>
+<script>(function () {
+  'use strict';
+  var B = window.BOARD;
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { orders: B.normalize(ORDERS), q: '', status: 'all', expanded: {}, allExpanded: false };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._timer); t._timer = setTimeout(function () { t.classList.remove('show'); }, 1900);
+  }
+  function copy(text, label) {
+    var done = function () { toast((label || '内容') + '已复制'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallback(text, done); });
+    } else fallback(text, done);
+  }
+  function fallback(text, done) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { toast('复制失败，请手动选中'); }
+    document.body.removeChild(ta);
+  }
+
+  function renderStats() {
+    var s = B.stats(state.orders);
+    var items = [{ k: 'all', n: s.total, t: '全部记录' }].concat(B.STATUS_ORDER.map(function (k) {
+      return { k: k, n: s[k], t: B.STATUS[k].label };
+    }));
+    $('stats').innerHTML = items.map(function (x) {
+      return '<div class="stat' + (state.status === x.k ? ' on' : '') + '" data-status="' + x.k + '">'
+        + '<div class="n">' + x.n + '</div><div class="t">' + x.t + '</div></div>';
+    }).join('');
+    $('totalTop').textContent = s.total;
+    $('updatedAt').textContent = UPDATED_AT;
+    Array.prototype.forEach.call($('stats').children, function (el) {
+      el.onclick = function () { setStatus(el.getAttribute('data-status')); };
+    });
+  }
+
+  function renderChips() {
+    var s = B.stats(state.orders);
+    var arr = [{ k: 'all', t: '全部 (' + s.total + ')' }].concat(B.STATUS_ORDER.map(function (k) {
+      return { k: k, t: B.STATUS[k].label + ' (' + s[k] + ')' };
+    }));
+    $('chips').innerHTML = arr.map(function (x) {
+      return '<button class="chip' + (state.status === x.k ? ' on' : '') + '" data-status="' + x.k + '">' + esc(x.t) + '</button>';
+    }).join('');
+    Array.prototype.forEach.call($('chips').children, function (el) {
+      el.onclick = function () { setStatus(el.getAttribute('data-status')); };
+    });
+  }
+
+  function setStatus(k) { state.status = k; renderStats(); renderChips(); renderList(); }
+
+  function kv(rows) {
+    return '<div class="kv">' + rows.map(function (r) {
+      return '<div class="k">' + esc(r[0]) + '</div><div class="v">' + (r[1] || '<span class="muted">未填写</span>') + '</div>';
+    }).join('') + '</div>';
+  }
+
+  function block(title, body, full) {
+    return '<div class="block' + (full ? ' full' : '') + '"><div class="btitle">' + esc(title) + '</div>' + body + '</div>';
+  }
+
+  function detailHtml(v, o) {
+    var st = B.STATUS[v.status];
+    // 公开站点默认掩码，需要联系客户时点击展开
+    var tel = v.contactPhone
+      ? '<span class="ph">' + esc(v.phoneMasked) + '</span><button class="mini" data-act="showPhone" data-phone="' + esc(v.contactPhone) + '">显示完整</button>'
+      : '';
+    var map = v.hasMap
+      ? ' <a href="https://apis.map.qq.com/uri/v1/marker?marker=coord:' + v.lat + ',' + v.lng + ';title:' + encodeURIComponent(v.address) + '" target="_blank" rel="noopener">在地图中查看 ›</a>'
+      : '';
+    var photos = v.photos.length
+      ? '<table><thead><tr><th>#</th><th>拍摄项</th><th>来源</th><th>大小</th></tr></thead><tbody>'
+        + v.photos.map(function (p) {
+          return '<tr><td>' + p.index + '</td><td>' + esc(p.name) + '</td><td>' + esc(p.source) + '</td><td>' + esc(p.size) + '</td></tr>';
+        }).join('') + '</tbody></table>'
+      : '<div class="muted">该单未上传照片</div>';
+    var tl = v.timeline.length
+      ? '<ul class="timeline">' + v.timeline.map(function (x) {
+        return '<li><span class="tt">' + esc(x.label) + '</span><span class="tm">' + esc(x.at) + '</span>'
+          + (x.note ? '<div class="tn">' + esc(x.note) + '</div>' : '') + '</li>';
+      }).join('') + '</ul>'
+      : '<div class="muted">暂无流转记录</div>';
+    var vehicle = kv([
+      ['车牌号', esc(v.plateNo)], ['车型', esc(v.vehicleModel)], ['电池号', esc(v.batteryNo)],
+      ['总成 PN', esc(v.batteryPn)], ['车架号 VIN', esc(v.vin)], ['报修网点', esc(v.stationName)],
+      ['正式工单号', esc(v.workOrderNo)]
+    ]);
+    var customer = kv([
+      ['联系人', esc(v.contactName)], ['联系电话', tel],
+      ['故障现象', v.faults.length ? v.faults.map(esc).join('、') : ''],
+      ['当前状态', '<span class="badge" style="background:' + st.bg + ';color:' + st.color + '">' + esc(v.statusLabel) + '</span>'],
+      ['提交时间', esc(v.createdAt)]
+    ]);
+    var loc = kv([
+      ['位置', esc(v.address)], ['定位方式', esc(v.locationSource)],
+      ['坐标', v.hasMap ? esc(v.lat) + ', ' + esc(v.lng) + map : '']
+    ]);
+    var d = '<div class="grid">'
+      + block('客户与故障', customer)
+      + block('车辆信息', vehicle)
+      + block('故障描述', '<div style="font-size:13px;color:var(--text-2);white-space:pre-wrap">' + (esc(v.faultDesc) || '<span class="muted">未填写</span>') + '</div>')
+      + block('车辆位置', loc)
+      + block('故障照片（' + v.photos.length + ' 张）', photos, true)
+      + block('处理进度', tl + (v.auditNote ? '<div style="font-size:12.5px;color:var(--text-2);margin-top:8px">处理说明：' + esc(v.auditNote) + '</div>' : ''), true)
+      + '</div>';
+    var text = ['报修单 ' + v.requestNo, '状态：' + v.statusLabel, '提交时间：' + v.createdAt,
+      '网点：' + v.stationName, '联系人：' + v.contactName, '电话：' + v.contactPhone,
+      '故障现象：' + (v.faults.join('、') || '—'), '故障描述：' + (v.faultDesc || '—'),
+      '位置：' + v.address, '照片：' + v.photos.length + ' 张'].join('\n');
+    return d + '<div class="dactions">'
+      + '<button class="btn" data-act="copyNo" data-no="' + esc(v.requestNo) + '">复制单号</button>'
+      + '<button class="btn" data-act="copyAll" data-idx="' + esc(v.id) + '">复制本单信息</button>'
+      + '<button class="btn" data-act="link" data-no="' + esc(v.requestNo) + '">复制本单链接</button>'
+      + '</div><div hidden data-text="' + esc(text) + '"></div>';
+  }
+
+  function cardHtml(o) {
+    var v = B.viewModel(o), st = B.STATUS[v.status];
+    var open = state.allExpanded || !!state.expanded[v.id];
+    var tags = v.faults.map(function (f) { return '<span class="ftag">' + esc(f) + '</span>'; }).join('');
+    return '<article class="rec' + (open ? ' open' : '') + '" data-id="' + esc(v.id) + '">'
+      + '<div class="cardhd">'
+      + '<span class="no">' + esc(v.requestNo) + '</span>'
+      + '<span class="badge" style="background:' + st.bg + ';color:' + st.color + '">' + esc(v.statusLabel) + '</span>'
+      + '<span class="time">' + esc(v.createdAt) + ' · ' + esc(v.relative) + '</span>'
+      + '<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>'
+      + '</div>'
+      + '<div class="summary">'
+      + '<div class="sline"><span class="k">故障</span><span class="v">' + (esc(v.faultDesc) || '<span class="muted">未填写</span>') + '</span></div>'
+      + '<div class="sline"><span class="k">位置</span><span class="v">' + esc(v.address) + '</span></div>'
+      + '<div class="sline"><span class="k">客户</span><span class="v">' + esc(v.contactName) + ' · ' + esc(v.phoneMasked) + '</span></div>'
+      + '<div class="sline"><span class="k">资料</span><span class="v">' + v.photos.length + ' 张照片 · ' + esc(v.stationName) + '</span></div>'
+      + '</div>'
+      + (tags ? '<div class="ftags">' + tags + '</div>' : '')
+      + '<div class="detail">' + detailHtml(v, o) + '</div>'
+      + '</article>';
+  }
+
+  function renderList() {
+    var list = B.filter(state.orders, { q: state.q, status: state.status });
+    $('listInfo').textContent = '显示 ' + list.length + ' / 共 ' + state.orders.length + ' 条'
+      + (state.status !== 'all' ? ' · ' + B.STATUS[state.status].label : '')
+      + (state.q ? ' · 搜索「' + state.q + '」' : '');
+    if (!list.length) {
+      $('list').innerHTML = '<div class="empty"><b>没有匹配的报修记录</b>换个关键词或切回「全部」看看<br><span style="font-size:12px">若刚有新报修，点「刷新数据」读取最新导出文件</span></div>';
+      return;
+    }
+    $('list').innerHTML = list.map(cardHtml).join('');
+    Array.prototype.forEach.call($('list').querySelectorAll('.cardhd'), function (el) {
+      el.onclick = function () {
+        var c = el.parentNode, id = c.getAttribute('data-id');
+        c.classList.toggle('open');
+        state.expanded[id] = c.classList.contains('open');
+      };
+    });
+    Array.prototype.forEach.call($('list').querySelectorAll('button[data-act]'), function (el) {
+      el.onclick = function (e) {
+        e.stopPropagation();
+        var act = el.getAttribute('data-act');
+        var card = el.closest('.rec');
+        if (act === 'showPhone') {
+          var p = el.getAttribute('data-phone');
+          el.parentNode.innerHTML = '<a href="tel:' + esc(p) + '">' + esc(p) + '</a>';
+        } else if (act === 'copyNo') copy(el.getAttribute('data-no'), '单号');
+        else if (act === 'copyAll') {
+          var box = card.querySelector('[data-text]');
+          copy(box ? box.getAttribute('data-text') : '', '本单信息');
+        } else if (act === 'link') {
+          var u = location.href.split('?')[0].split('#')[0] + '?no=' + encodeURIComponent(el.getAttribute('data-no'));
+          copy(u, '本单链接');
+        }
+      };
+    });
+  }
+
+  function renderAll() { renderStats(); renderChips(); renderList(); }
+
+  /** 单号深链：?no=xxx 自动展开并高亮 */
+  function applyDeeplink() {
+    try {
+      var no = new URLSearchParams(location.search).get('no');
+      if (!no) return;
+      var target = null;
+      Array.prototype.forEach.call($('list').querySelectorAll('.rec'), function (c) {
+        if (c.querySelector('.no') && c.querySelector('.no').textContent === no) target = c;
+      });
+      if (target) {
+        target.classList.add('open', 'hl');
+        state.expanded[target.getAttribute('data-id')] = true;
+        setTimeout(function () { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 100);
+      } else if (state.q !== no) {
+        $('q').value = no; state.q = no; renderList();
+        toast('未找到 ' + no + '，已按关键词搜索');
+      }
+    } catch (e) { /* 本地文件无 search 参数时忽略 */ }
+  }
+
+  /** 读取 data/orders.json；支持 {orders:[...],updatedAt} 或纯数组 */
+  function applyOrders(parsed, when) {
+    var arr = B.normalize(parsed);
+    if (!arr.length) return false;
+    state.orders = arr;
+    if (when) UPDATED_AT = when;
+    renderAll();
+    applyDeeplink();
+    return true;
+  }
+
+  function refreshData(silent) {
+    if (typeof fetch !== 'function') { if (!silent) toast('当前环境不支持在线读取，已使用内嵌快照'); return; }
+    fetch('data/orders.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (j) {
+        var when = (j && j.updatedAt) || '';
+        var ok = applyOrders(j, when);
+        if (!silent) toast(ok ? '已读取最新数据，共 ' + state.orders.length + ' 条' : '数据文件为空，保持当前显示');
+      })
+      .catch(function () {
+        if (!silent) toast('未读到在线数据，已使用页面内嵌快照');
+      });
+  }
+
+  // —— 事件 ——
+  var timer;
+  $('q').oninput = function () {
+    clearTimeout(timer);
+    timer = setTimeout(function () { state.q = $('q').value.trim(); renderList(); }, 120);
+  };
+  $('btnRefresh').onclick = function () { refreshData(false); };
+  $('btnExpand').onclick = function () {
+    state.allExpanded = !state.allExpanded;
+    $('btnExpand').textContent = state.allExpanded ? '全部收起' : '全部展开';
+    renderList();
+  };
+  $('btnPrint').onclick = function () { window.print(); };
+  $('btnImport').onclick = function () { $('modal').classList.add('show'); };
+  $('btnCancel').onclick = function () { $('modal').classList.remove('show'); };
+  $('modal').onclick = function (e) { if (e.target === $('modal')) $('modal').classList.remove('show'); };
+  $('btnFile').onclick = function () { $('file').click(); };
+  $('file').onchange = function () {
+    var f = $('file').files && $('file').files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () { $('paste').value = r.result; toast('文件已读入，点「加载数据」'); };
+    r.readAsText(f, 'utf-8');
+  };
+  $('btnLoad').onclick = function () {
+    var raw = $('paste').value.trim();
+    if (!raw) { toast('请先粘贴 JSON 或选择文件'); return; }
+    var parsed;
+    try { parsed = JSON.parse(raw); } catch (e) { toast('JSON 格式有误：' + e.message); return; }
+    var arr = B.normalize(parsed);
+    if (!arr.length) { toast('没有读到报修单，请检查导出格式'); return; }
+    state.orders = arr; state.status = 'all'; state.q = ''; $('q').value = '';
+    state.expanded = {}; state.allExpanded = false;
+    renderAll();
+    $('modal').classList.remove('show');
+    $('paste').value = '';
+    toast('已载入 ' + arr.length + ' 条报修记录（仅本页临时查看）');
+  };
+
+  renderAll();
+  applyDeeplink();
+  refreshData(true);
+  window.addEventListener('gate:unlocked', applyDeeplink);
+})();
+</script>
+</body>
+</html>
