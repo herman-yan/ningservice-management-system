@@ -33,7 +33,8 @@
           "size": 67983,
           "source": "album",
           "type": "overall",
-          "uploadedAt": 1798086120289
+          "uploadedAt": 1798086120289,
+          "photoUrl": "photos/20261224-BJ01-0001/01-overall.jpg"
         },
         {
           "fileID": "cloud://kehubaoxiu-1-d2gy798133ed375ad.6b65-kehubaoxiu-1-d2gy798133ed375ad-1539397149/repair/tmp-my121sng/dashboard/02-my121tur1o8r1.jpg",
@@ -41,7 +42,8 @@
           "size": 67983,
           "source": "album",
           "type": "dashboard",
-          "uploadedAt": 1798086121050
+          "uploadedAt": 1798086121050,
+          "photoUrl": "photos/20261224-BJ01-0001/02-dashboard.jpg"
         },
         {
           "fileID": "cloud://kehubaoxiu-1-d2gy798133ed375ad.6b65-kehubaoxiu-1-d2gy798133ed375ad-1539397149/repair/tmp-my121sng/battery_plate/03-my121ufvmawvy.jpg",
@@ -49,7 +51,8 @@
           "size": 67983,
           "source": "album",
           "type": "battery_plate",
-          "uploadedAt": 1798086121963
+          "uploadedAt": 1798086121963,
+          "photoUrl": "photos/20261224-BJ01-0001/03-battery_plate.jpg"
         },
         {
           "fileID": "cloud://kehubaoxiu-1-d2gy798133ed375ad.6b65-kehubaoxiu-1-d2gy798133ed375ad-1539397149/repair/tmp-my121sng/vin_plate/04-my121v591pnwg.jpg",
@@ -57,7 +60,8 @@
           "size": 102740,
           "source": "album",
           "type": "vin_plate",
-          "uploadedAt": 1798086122765
+          "uploadedAt": 1798086122765,
+          "photoUrl": "photos/20261224-BJ01-0001/04-vin_plate.jpg"
         },
         {
           "fileID": "cloud://kehubaoxiu-1-d2gy798133ed375ad.6b65-kehubaoxiu-1-d2gy798133ed375ad-1539397149/repair/tmp-my121sng/fault_part/05-my121vri44ust.jpg",
@@ -65,7 +69,8 @@
           "size": 53081,
           "source": "album",
           "type": "fault_part",
-          "uploadedAt": 1798086123523
+          "uploadedAt": 1798086123523,
+          "photoUrl": "photos/20261224-BJ01-0001/05-fault_part.jpg"
         }
       ],
       "plateNo": "",
